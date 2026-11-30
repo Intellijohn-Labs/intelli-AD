@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { EVENTS, FONT_STYLES, fontLabel, greetingTemplate, TEXT_SCALE_MAX, TEXT_SCALE_MIN, type BlockId, type EventConfig, type EventType, type FontStyle, type TextId, type TextStyle, type WeddingDetails } from "@/lib/wedding";
 import { blockOfZone, type CardZone, type GroupBox } from "@/lib/wedding-render";
@@ -16,7 +16,7 @@ const clampScale = (v: number) => Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_M
  * The contextual toolbar for the text section the client clicked on the card: edit its wording, set its font and size (for just this
  * section or all text), toggle the greeting's box, fine-tune its position, then Done. Rendered only while a section is selected.
  */
-export function SectionToolbar({ zone, zones, groups, details, cfg, onStyle, onChange, onMoveBadge, onMoveBlock, onScale, onMaster, onFont, onAllFont, onDone }: {
+export function SectionToolbar({ zone, zones, groups, details, cfg, onStyle, onChange, onMoveBadge, onMoveBlock, onScale, onMaster, onFont, onAllFont, onDone, onRemove }: {
   zone: CardZone["id"]; zones: CardZone[]; groups: GroupBox[]; details: WeddingDetails; cfg: EventConfig;
   onChange: (p: Partial<WeddingDetails>) => void;
   /** Colour / alignment / letter spacing / line height for this element; a null patch value clears that setting. */
@@ -24,6 +24,8 @@ export function SectionToolbar({ zone, zones, groups, details, cfg, onStyle, onC
   onMoveBadge: (x: number, y: number) => void; onMoveBlock: (key: Exclude<TextId, "guest">, x: number, y: number) => void;
   onScale: (key: TextId, v: number) => void; onMaster: (v: number) => void;
   onFont: (key: TextId, f: FontStyle | "") => void; onAllFont: (f: FontStyle) => void; onDone: () => void;
+  /** Removes this section from the card (restorable from the preview bar). Omitted when it can't be removed. */
+  onRemove?: () => void;
 }) {
   const key = blockOfZone(zone);
   const [scope, setScope] = useState<"section" | "all">("section");
@@ -61,7 +63,7 @@ export function SectionToolbar({ zone, zones, groups, details, cfg, onStyle, onC
     <div role="toolbar" aria-label={`${ELEMENT[tid]} options`} data-section-toolbar onKeyDown={enterDone} className="space-y-2.5 rounded-lg border border-[#D12014]/40 bg-white p-3 shadow-md dark:border-[#D12014]/50 dark:bg-[#131416]">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-bold text-slate-900 dark:text-white"><span className="mr-1.5 rounded-full bg-[#D12014] px-2 py-0.5 text-[10px] font-extrabold text-white uppercase">Editing</span>{ELEMENT[tid]}</p>
-        <button type="button" onClick={onDone} aria-label="Done" className="inline-flex items-center gap-1 rounded-md bg-[#0A0B0D] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#17181C] dark:bg-[#D12014] dark:hover:bg-[#E83E32]"><Check className="h-3.5 w-3.5" aria-hidden="true" /> Done</button>
+        <div className="flex items-center gap-1.5">{onRemove && <button type="button" onClick={onRemove} aria-label="Remove section" data-remove-section className="inline-flex items-center gap-1 rounded-md border border-red-300 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-50 dark:border-red-500/50 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Remove</button>}<button type="button" onClick={onDone} aria-label="Done" className="inline-flex items-center gap-1 rounded-md bg-[#0A0B0D] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#17181C] dark:bg-[#D12014] dark:hover:bg-[#E83E32]"><Check className="h-3.5 w-3.5" aria-hidden="true" /> Done</button></div>
       </div>
 
       {/* 1. Inline text edit */}

@@ -315,6 +315,7 @@ export async function renderWeddingCard(o: { template: WeddingTemplate; details:
   const all = [d.bride, d.groom, d.brideParents, d.groomParents, d.venue, d.message, d.blessing, d.verse, o.guest?.name, o.guest?.place, o.guest ? greetingText(d, o.guest) : "", t.blessing[1], ...(d.layers ?? []).map((l) => (l.type === "text" ? l.text : ""))].join(" ");
   await loadPrintFonts(all + " അആഇ");
   await loadCardFonts(new Set<FontStyle>([d.fontStyle ?? "default", ...Object.values(d.blockFont ?? {}) as FontStyle[], ...(d.layers ?? []).flatMap((l) => (l.type === "text" && l.font ? [l.font] : []))]), all);
+  const hide = new Set<string>(d.hiddenSections ?? []); // sections the client removed
   const scale = o.width / CARD_W;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(CARD_W * scale); canvas.height = Math.round(CARD_H * scale);
@@ -360,7 +361,7 @@ export async function renderWeddingCard(o: { template: WeddingTemplate; details:
     const blocks: Block[] = [];
     const text = (s: string, size: number, weight0: number, opt: { id?: ZoneId; color?: string; italic?: boolean; caps?: boolean; ls?: number; fam?: string; lh?: number; pill?: boolean } = {}) => {
       const str = s.trim();
-      if (!str) return;
+      if (!str || (opt.id && hide.has(opt.id))) return;
       // Per-element size (blockScale, applied on top of the whole-card fit) and font (blockFont, else the card's fontStyle).
       const { fam, weight: pinned, scale: fontScale, script } = fontSpec(fontOverride(d, opt.id) || d.fontStyle || "default", opt.id, opt.fam ?? family);
       const weight = pinned ?? weight0, caps = opt.caps && !script;
@@ -440,7 +441,7 @@ export async function renderWeddingCard(o: { template: WeddingTemplate; details:
             else { const g = ctx.createLinearGradient(x, y, x + pw, y + ph); g.addColorStop(0, p.accent2 + "88"); g.addColorStop(1, p.accent + "55"); ctx.fillStyle = g; ctx.fillRect(x + pad, y + pad, pw - 2 * pad, ph - pad); ctx.fillStyle = "#fff"; ctx.font = `700 ${120 * k}px ${SERIF}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("♥", cx, y + pad + (ph - pad) / 2); }
             ctx.restore();
             ctx.fillStyle = p.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `italic 700 ${50 * k}px ${SERIF}`;
-            ctx.fillText((cfg.couple ? [d.groom, d.bride] : [d.groom]).filter(Boolean).join(" & ") || "Bride & Groom", cx, y + ph + pad + cap / 2 - 4 * k);
+            if (!hide.has("names")) ctx.fillText((cfg.couple ? [d.groom, d.bride] : [d.groom]).filter(Boolean).join(" & ") || "Groom & Bride", cx, y + ph + pad + cap / 2 - 4 * k);
             ctx.restore();
           },
         });

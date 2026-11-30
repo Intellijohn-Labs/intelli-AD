@@ -13,7 +13,7 @@ import { ModeSelector } from "./mode-selector";
 import { GreetingVideoStage } from "./video-stage";
 import { DispatchLog } from "./dispatch-log";
 import { StudioFullscreen } from "./studio-fullscreen";
-import { loadImage, photoToDataUrl, renderGreetingSprite, renderOverlayTextSprite, renderWeddingCard, type CardZone, type GroupBox } from "@/lib/wedding-render";
+import { blockOfZone, loadImage, photoToDataUrl, renderGreetingSprite, renderOverlayTextSprite, renderWeddingCard, type CardZone, type GroupBox } from "@/lib/wedding-render";
 import { clock, COOLDOWN_WINDOW_MS, cooldownUntil, REPLIED_CONFIRM } from "@/lib/invitation-cooldown";
 import type { PublicTemplate } from "@/lib/custom-templates";
 import { OverlayHitLayer, useTextSprites } from "./overlay-layer";
@@ -317,6 +317,22 @@ export function WeddingStudio() {
     setD((cur) => ({ ...cur, logoX: null, logoY: null, overlayTexts: (cur.overlayTexts ?? []).map((b, i) => ({ ...b, x: 50, y: Math.min(80, 30 + i * 10) })) }));
     set({ guestBadgeX: null, guestBadgeY: null, blockPos: {}, blockScale: {}, blockFont: {}, textStyle: {}, contentScale: 1 });
   };
+
+  // Remove / restore built-in text sections: the Remove button in the toolbar, or Delete / Backspace while a section (or a text box) is selected and no field has focus.
+  const hidden_ = d.hiddenSections ?? [];
+  const canRemove = (id: TextId) => !(id === "guest" && isVideoMode); // the video overlay is drawn from the greeting, so it has to stay there
+  const removeSection = (id: TextId) => { if (!canRemove(id)) return; setD((cur) => ({ ...cur, hiddenSections: [...new Set([...(cur.hiddenSections ?? []), id])] })); setSelected(null); toast("Section removed. Use “Restore removed sections” above the card to bring it back."); };
+  const restoreSections = () => { set({ hiddenSections: [] }); toast("Removed sections restored."); };
+  const delHandler = useRef<(e: KeyboardEvent) => void>(() => {});
+  delHandler.current = (e) => {
+    if (e.key !== "Delete" && e.key !== "Backspace") return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.closest("input, textarea, select, [contenteditable=true]") || t.isContentEditable)) return;
+    const sec = selected ? blockOfZone(selected) : null;
+    if (sec && canRemove(sec)) { e.preventDefault(); removeSection(sec); return; }
+    if (ovSel && ovSel !== "logo" && boxes.some((b) => b.id === ovSel)) { e.preventDefault(); delTextBox(ovSel); }
+  };
+  useEffect(() => { const h = (e: KeyboardEvent) => delHandler.current(e); document.addEventListener("keydown", h); return () => document.removeEventListener("keydown", h); }, []);
 
   // The toolbar is only there while a section is selected: Escape, Done, or a click anywhere but on a text section / the toolbar / the bar above the card closes it.
   useEffect(() => {
@@ -1063,6 +1079,7 @@ export function WeddingStudio() {
               <h2 className="min-w-0 truncate text-sm font-bold text-slate-900 max-sm:basis-full dark:text-white">Live preview · {tpl.name}</h2>
               <div className="flex shrink-0 items-center gap-2">
                 {!isVideoMode && <button ref={enlargeRef} type="button" onClick={() => { setSelected(null); scrollBeforeStudio.current = window.scrollY; setStudioOpen(true); }} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 px-2.5 text-[11px] font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/10" title="Open the fullscreen studio"><Maximize2 className="h-3.5 w-3.5" aria-hidden="true" /> Enlarge</button>}
+                {hidden_.length > 0 && <button type="button" onClick={restoreSections} data-restore-sections className="no-touch inline-flex h-8 items-center gap-1 rounded-full border border-[#D12014]/50 bg-[#D12014]/5 px-2.5 text-[11px] font-bold text-[#D12014] hover:bg-[#D12014]/10">↺ Restore removed sections ({hidden_.length})</button>}
                 <button type="button" onClick={resetLayout} disabled={!layoutCustom} className="text-[11px] font-semibold text-slate-600 underline underline-offset-2 hover:text-[#D12014] disabled:cursor-default disabled:opacity-40 disabled:no-underline disabled:hover:text-slate-600 dark:text-slate-300">Reset layout</button>
                 {!isVideoMode && <div className="flex items-center gap-0.5 rounded-lg border border-slate-300 p-0.5 dark:border-slate-600" role="group" aria-label="Preview zoom">
                   <button type="button" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(1, Math.round((z - 0.1) * 10) / 10))} disabled={zoom <= 1} className="h-7 w-7 rounded-md text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-100 dark:hover:bg-white/10"><span aria-hidden="true">−</span></button>
@@ -1108,7 +1125,7 @@ export function WeddingStudio() {
               </div>
             ) : selected ? (
               <div className="mx-auto w-full max-w-[420px]">
-                <SectionToolbar onStyle={styleText} zone={selected} zones={zones} groups={groups} details={d} cfg={cfg} onChange={set} onMoveBadge={moveBadge} onMoveBlock={moveBlock} onScale={scaleText} onMaster={setMaster} onFont={fontForBlock} onAllFont={fontForAll} onDone={() => setSelected(null)} />
+                <SectionToolbar onRemove={blockOfZone(selected) && canRemove(blockOfZone(selected)!) ? () => removeSection(blockOfZone(selected)!) : undefined} onStyle={styleText} zone={selected} zones={zones} groups={groups} details={d} cfg={cfg} onChange={set} onMoveBadge={moveBadge} onMoveBlock={moveBlock} onScale={scaleText} onMaster={setMaster} onFont={fontForBlock} onAllFont={fontForAll} onDone={() => setSelected(null)} />
               </div>
             ) : (
               <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">Click any text on the card to edit it · drag to move</p>
