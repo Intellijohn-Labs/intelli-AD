@@ -106,6 +106,8 @@ export async function proxy(request: NextRequest) {
   }
   if (session) return response;
 
+  // Guests calling an API get JSON, not an HTML login redirect.
+  if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   // Guests: everything else requires a session.
   const to = new URL("/login", request.url);
   to.searchParams.set("auth", "required");
