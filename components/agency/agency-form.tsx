@@ -28,6 +28,7 @@ export function AgencyForm({ mode }: { mode: "signin" | "register" }) {
   const [contactName, setContactName] = useState("");
   const [agencyName, setAgencyName] = useState("");
   const [centerCode, setCenterCode] = useState("");
+  const [district, setDistrict] = useState("");
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -49,6 +50,7 @@ export function AgencyForm({ mode }: { mode: "signin" | "register" }) {
     const reg = mode === "register";
     if (reg && contactName.trim().length < 2) next.contact = "Enter the contact person's name.";
     if (reg && agencyName.trim().length < 2) next.agency = "Enter your centre / agency name.";
+    if (reg && district.trim().length < 2) next.district = "Enter your district or place.";
     if (reg && centerCode.trim().length < 4) next.code = `Enter your ${meta.codeLabel}.`;
     if (reg && !/^[6-9]\d{9}$/.test(mobile)) next.mobile = "Enter a 10-digit mobile number.";
     if (!EMAIL_RE.test(email.trim())) next.email = "Enter a valid email address.";
@@ -57,7 +59,7 @@ export function AgencyForm({ mode }: { mode: "signin" | "register" }) {
     if (Object.keys(next).length) return;
     setBusy(true);
     if (reg) {
-      const r = await register({ role: type, fullName: contactName.trim(), email: email.trim(), phone: `+91${mobile}`, password, agencyName: agencyName.trim(), centerCode: centerCode.trim().toUpperCase() });
+      const r = await register({ role: type, fullName: contactName.trim(), email: email.trim(), phone: `+91${mobile}`, password, agencyName: agencyName.trim(), centerCode: centerCode.trim().toUpperCase(), district: district.trim() });
       setBusy(false);
       if (r.error) return setErr({ form: r.error });
       if (r.needsConfirm) return setConfirmEmail(email.trim());
@@ -100,6 +102,7 @@ export function AgencyForm({ mode }: { mode: "signin" | "register" }) {
           </div>
           <Field id="ag-contact" label="Contact name" required error={err.contact}><Input id="ag-contact" autoComplete="name" value={contactName} aria-invalid={!!err.contact} onChange={(e) => setContactName(e.target.value)} /></Field>
           <Field id="ag-name" label="Agency / Centre name" required error={err.agency}><Input id="ag-name" autoComplete="organization" value={agencyName} aria-invalid={!!err.agency} onChange={(e) => setAgencyName(e.target.value)} /></Field>
+          <Field id="ag-district" label="District / Place" required error={err.district}><Input id="ag-district" autoComplete="address-level2" value={district} aria-invalid={!!err.district} onChange={(e) => setDistrict(e.target.value)} placeholder="e.g. Ernakulam, Kakkanad" /></Field>
           <Field id="ag-code" label="Centre Code / Agency ID" required error={err.code} hint={`${meta.codeLabel}, ${meta.hint}`}><Input id="ag-code" autoComplete="off" value={centerCode} aria-invalid={!!err.code} onChange={(e) => setCenterCode(e.target.value)} /></Field>
           <Field id="ag-mobile" label="Mobile number" required error={err.mobile}>
             <div className="flex gap-2"><span className="flex items-center rounded border border-zinc-400 px-3 text-sm dark:border-slate-700">+91</span><Input id="ag-mobile" inputMode="numeric" maxLength={10} autoComplete="tel-national" value={mobile} aria-invalid={!!err.mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))} /></div>

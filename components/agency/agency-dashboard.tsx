@@ -1,5 +1,8 @@
 "use client";
 
+import { agencyNotice } from "@/lib/agency-notice";
+import type { AgencyOffer } from "@/lib/agency-shared";
+import { useSwr } from "@/lib/swr-lite";
 import { BadgeIndianRupee, Building2, FileText, Percent, Plus, Printer, Wallet, Zap } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -43,13 +46,14 @@ export function AgencyDashboard() {
   const [selected, setSelected] = useState<string[]>([]);
   const [last, setLast] = useState<AgencyBooking | null>(null);
 
+  const { data: agencyState } = useSwr<AgencyOffer>(user ? "/api/agency/offer" : null, { maxAge: 5000 });
   if (!ready || !user) return null;
   if (!user.is_agency && user.partner_status === "pending") {
     return (
       <div className="mx-auto max-w-lg px-6 py-20 text-center">
         <Building2 className="mx-auto h-10 w-10 text-amber-600" aria-hidden="true" />
-        <h1 className="mt-4 text-xl font-extrabold">Partner account awaiting approval</h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-200">Thanks for registering{user.agency_name ? ` ${user.agency_name}` : ""}. AI admanager verifies every centre and agency before switching on the partner dashboard. You can keep booking ads as a customer meanwhile.</p>
+        <h1 className="mt-4 text-xl font-extrabold">{agencyNotice(agencyState?.status).title}</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-200" data-agency-notice>{agencyNotice(agencyState?.status).body} You can keep booking ads as a customer meanwhile.</p>
         <Link href="/book" className="mt-5 inline-block rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-bold text-white">Book an ad</Link>
       </div>
     );

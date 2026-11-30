@@ -10,7 +10,10 @@ import { useEffect, useRef, useState } from "react";
 import { AgencyForm } from "@/components/agency/agency-form";
 import { AdminForm } from "@/components/auth/admin-form";
 import { AuthForm } from "@/components/auth/auth-form";
+import { agencyNotice } from "@/lib/agency-notice";
+import type { AgencyOffer } from "@/lib/agency-shared";
 import { COMPANY } from "@/lib/company";
+import { useSwr } from "@/lib/swr-lite";
 import { homeFor, useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +49,7 @@ export function LoginView() {
   const params = useSearchParams();
   const notice = params.get("auth") === "required";
   const pendingNotice = params.get("notice") === "pending_approval";
+  const { data: agencyState } = useSwr<AgencyOffer>(user ? "/api/agency/offer" : null, { maxAge: 5000 });
   const unauthorized = params.get("notice") === "unauthorized";
   const authFailed = params.get("error") === "auth_failed" || params.get("auth") === "error";
   const [tab, setTab] = useState<Tab>(["agency", "admin"].includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : params.get("notice") === "unauthorized" ? "admin" : "user");
@@ -104,8 +108,8 @@ export function LoginView() {
             {pendingNotice && user?.partner_status === "pending" ? (
               <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-center dark:border-amber-500/40 dark:bg-amber-500/10">
                 <ShieldAlert className="mx-auto h-8 w-8 text-amber-600" aria-hidden="true" />
-                <h2 className="mt-2 text-lg font-extrabold text-amber-950 dark:text-amber-100">Partner account pending</h2>
-                <p className="mt-2 text-sm text-amber-900 dark:text-amber-100">Your partner account is pending admin verification. You will be able to access the dashboard once approved.</p>
+                <h2 className="mt-2 text-lg font-extrabold text-amber-950 dark:text-amber-100">{agencyNotice(agencyState?.status).title}</h2>
+                <p className="mt-2 text-sm text-amber-900 dark:text-amber-100" data-agency-notice>{agencyNotice(agencyState?.status).body}</p>
                 <p className="mt-1 text-sm text-amber-900 dark:text-amber-100">നിങ്ങളുടെ പാർട്ണർ അക്കൗണ്ട് പരിശോധനയിലാണ്. അഡ്മിൻ അംഗീകാരം ലഭിച്ച ഉടൻ ഡാഷ്‌ബോർഡ് ലഭ്യമാകും.</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   <Link href="/book" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700">Book an ad meanwhile</Link>

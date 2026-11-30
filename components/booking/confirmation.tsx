@@ -98,10 +98,18 @@ export function Confirmation({ receipt, onNew }: { receipt: ReceiptData; onNew: 
                 </li>
               ))}
             </ul>
-            <div className="mt-2 flex justify-between border-t-2 border-navy-800 pt-2 font-bold">
-              <span>{t("Total paid (incl. GST {gst})", { gst: formatINR(tot.gst, { decimals: true }) })}</span>
-              <span className="tabular-nums">{formatINR(tot.total, { decimals: true })}</span>
-            </div>
+            {receipt.agencyOffer ? (
+              <div className="mt-2 space-y-1 border-t-2 border-navy-800 pt-2" data-agency-bill>
+                <div className="flex justify-between"><span>{t("Subtotal (incl. GST {gst})", { gst: formatINR(tot.gst, { decimals: true }) })}</span><span className="tabular-nums">{formatINR(receipt.agencyOffer.gross, { decimals: true })}</span></div>
+                <div className="flex justify-between font-semibold text-emerald-700 dark:text-emerald-300"><span>{t("Agency offer")} (−{receipt.agencyOffer.percent}%)</span><span className="tabular-nums">−{formatINR(receipt.agencyOffer.discount, { decimals: true })}</span></div>
+                <div className="flex justify-between border-t border-zinc-300 pt-1 font-bold"><span>{t("Net payable")}</span><span className="tabular-nums">{formatINR(receipt.agencyOffer.net, { decimals: true })}</span></div>
+              </div>
+            ) : (
+              <div className="mt-2 flex justify-between border-t-2 border-navy-800 pt-2 font-bold">
+                <span>{t("Total paid (incl. GST {gst})", { gst: formatINR(tot.gst, { decimals: true }) })}</span>
+                <span className="tabular-nums">{formatINR(tot.total, { decimals: true })}</span>
+              </div>
+            )}
           </Card>
           <div className="flex flex-wrap gap-3">
             <Button onClick={download}>

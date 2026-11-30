@@ -49,6 +49,8 @@ export interface RegisterInput {
   password: string;
   agencyName?: string;
   centerCode?: string;
+  /** District / place of the agency (shown to the admin when approving). */
+  district?: string;
 }
 
 const unavailable = { error: "Sign-in isn't available right now (the service isn't configured)." };
@@ -78,6 +80,7 @@ export async function register(input: RegisterInput): Promise<{ error?: string; 
         role: input.role, // what the user asked for; partner access still needs approval (see userFromSupabase)
         center_code: input.centerCode,
         agency_name: input.agencyName,
+        district: input.district,
       },
     },
   });

@@ -36,6 +36,8 @@ export interface ReceiptData {
   enhancements: string[];
   documents: string[];
   quote: Quote;
+  /** Set when an approved agency's offer % was applied (computed by the server): the bill is Total − discount. */
+  agencyOffer?: { percent: number; discount: number; net: number; gross: number };
 }
 
 const digits = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join("");
@@ -46,6 +48,7 @@ export function createReceipt(
   contact: ReceiptData["contact"],
   paymentMethod: PaymentMethod,
   bookingId?: string,
+  agencyOffer?: ReceiptData["agencyOffer"],
 ): ReceiptData {
   const paperIds = Object.keys(s.selection).filter((k) => s.selection[k].length);
   const isText = s.adType === "classified-text";
@@ -61,6 +64,7 @@ export function createReceipt(
   const now = new Date();
   const wCm = displayWidth(s.display, getNewspaper(paperIds[0])?.rates.colWidthCm ?? 4);
   return {
+    agencyOffer,
     bookingId: bookingId ?? `BS-${String(now.getFullYear()).slice(2)}${digits(6)}`,
     roNumber: `RO/${now.getFullYear()}/${digits(6)}`,
     transactionId: `TXN${digits(12)}`,
@@ -125,7 +129,7 @@ ${r.adText ? `<div class="ad">${esc(r.adText)}</div>` : `<p>${esc(r.displaySpec 
 ${r.enhancements.length ? `<p>Enhancements: ${r.enhancements.map(esc).join(", ")}</p>` : ""}
 <h3>Insertions &amp; charges</h3>
 <table><thead><tr><th>Publication / edition</th><th class="n">Charge</th><th class="n">Discount</th><th class="n">Net</th></tr></thead><tbody>${rows}
-${t.multiDay > 0 ? `<tr><td colspan="3">Multi-day savings (${t.multiDayPct}% for ${t.insertions} insertions)</td><td class="n">−${formatINR(t.multiDay, { decimals: true })}</td></tr>` : ""}${row("Subtotal after discounts", t.taxable)}${row(`GST (${Math.round(GST_RATE * 100)}%)`, t.gst)}${row("Total paid", t.total, true)}</tbody></table>
+${t.multiDay > 0 ? `<tr><td colspan="3">Multi-day savings (${t.multiDayPct}% for ${t.insertions} insertions)</td><td class="n">−${formatINR(t.multiDay, { decimals: true })}</td></tr>` : ""}${row("Subtotal after discounts", t.taxable)}${row(`GST (${Math.round(GST_RATE * 100)}%)`, t.gst)}${r.agencyOffer ? `${row("Subtotal (incl. GST)", r.agencyOffer.gross)}<tr><td colspan="3">Agency offer (−${r.agencyOffer.percent}%)</td><td class="n">−${formatINR(r.agencyOffer.discount, { decimals: true })}</td></tr>${row("Net payable", r.agencyOffer.net, true)}` : row("Total paid", t.total, true)}</tbody></table>
 <p style="font-family:Arial;font-size:11px;color:#666">This is a computer-generated Release Order for a demo booking. Booking cut-offs: ${r.cutoffs.map((c) => esc(c.paper) + " – " + esc(formatDateTime(c.cutoff))).join("; ")}.</p>
 </body></html>`;
 }

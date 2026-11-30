@@ -1,5 +1,5 @@
 import { IdlePrefetch, PrefetchOnIntent } from "@/components/admin/hub-prefetch";
-import { ArrowRight, ImageIcon, WalletCards, Mails, Megaphone, Monitor, Newspaper, Radio, ReceiptText, Sparkles, SignpostBig, UsersRound } from "lucide-react";
+import { ArrowRight, Handshake, ImageIcon, WalletCards, Mails, Megaphone, Monitor, Newspaper, Radio, ReceiptText, Sparkles, SignpostBig, UsersRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { newspapers } from "@/data/newspapers";
@@ -14,14 +14,15 @@ async function counts() {
   const supabase = await createClient(), admin = createAdminClient();
   const n = async (q: PromiseLike<{ count: number | null; error: unknown }> | null) => { try { const r = q ? await q : null; return r && !r.error ? r.count : null; } catch { return null; } };
   const head = { count: "exact", head: true } as const;
-  const [rates, bookings, banners, templates, wallets] = await Promise.all([
+  const [rates, bookings, banners, templates, wallets, pendingAgencies] = await Promise.all([
     n(supabase ? supabase.from("publication_rates").select("*", head) : null),
     n(admin ? admin.from("bookings").select("*", head) : null),
     n(admin ? admin.from("promotional_banners").select("*", head) : null),
     n(admin ? admin.from("custom_templates").select("*", head) : null),
     n(admin ? admin.from("user_wallets").select("*", head) : null),
+    n(admin ? admin.from("agency_accounts").select("*", head).eq("status", "pending") : null),
   ]);
-  return { rates, bookings, banners, templates, wallets };
+  return { rates, bookings, banners, templates, wallets, pendingAgencies };
 }
 
 export default async function AdminOverview() {
@@ -33,6 +34,7 @@ export default async function AdminOverview() {
     { title: "Ad Banners (പ്രമോഷൻ പോസ്റ്ററുകൾ)", desc: "Manage the promotional posters and banners shown on the home page and in the studio.", icon: <ImageIcon className="h-6 w-6" />, href: "/admin/banners", badge: c.banners != null ? `Banners · ${c.banners}` : "Banners", tone: "bg-[#B45309]", cta: "Manage banners" },
     { title: "Admin Users", desc: "Manage admin accounts, roles and access permissions.", icon: <UsersRound className="h-6 w-6" />, href: "/admin/admins", badge: "Access", tone: "bg-[#1D4ED8]", cta: "Manage users" },
     { title: "Studio Pricing & Wallets", desc: "Set card, video and premium-unlock prices, and view or credit user wallets.", icon: <WalletCards className="h-6 w-6" />, href: "/admin/wallets", prefetch: ["/api/admin/pricing", "/api/admin/wallets"], badge: c.wallets != null ? `Wallets · ${c.wallets}` : "Wallets", tone: "bg-[#0E7490]", cta: "Manage pricing" },
+    { title: "Agencies & Offers", desc: "Approve agency sign-ups, set the default offer % and each agency's own offer % on their bills.", icon: <Handshake className="h-6 w-6" />, href: "/admin/agencies", prefetch: ["/api/admin/agencies"], badge: c.pendingAgencies != null ? (c.pendingAgencies > 0 ? `${c.pendingAgencies} pending approval` : "Offers · none pending") : "Offers", tone: "bg-[#BE185D]", cta: "Manage agencies" },
     { title: "AI Settings", desc: "Configure the AI keys and models behind wording, quotes and artwork generation.", icon: <Sparkles className="h-6 w-6" />, href: "/admin/settings/ai", badge: "AI", tone: "bg-[#6D28D9]", cta: "Open AI settings" },
   ];
   const soon: Soon[] = [

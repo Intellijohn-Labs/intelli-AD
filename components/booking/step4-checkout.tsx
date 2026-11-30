@@ -5,6 +5,8 @@ import { ArrowLeft, Loader2, Lock } from "lucide-react";
 import Link from "next/link";
 import { useWallet } from "@/components/wallet/use-wallet";
 import { formatPaise, notifyWalletChanged } from "@/lib/wallet-shared";
+import { applyOffer, type AgencyOffer } from "@/lib/agency-shared";
+import { useSwr } from "@/lib/swr-lite";
 import { useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { getAdType, getCategory } from "@/data/categories";
@@ -37,7 +39,11 @@ export function Step4Checkout() {
   });
   const method = watch("paymentMethod");
   const { data: wallet } = useWallet(0);
-  const totalPaise = Math.round(quote.totals.total * 100), walletShort = !!wallet && wallet.balancePaise < totalPaise;
+  // An approved agency's own offer %, shown here and enforced again on the server (the bill the server records is the one that counts).
+  const { data: offerData } = useSwr<AgencyOffer>("/api/agency/offer", { maxAge: 15000 });
+  const offerPct = offerData?.approved ? offerData.offerPercent : 0;
+  const bill = applyOffer(quote.totals.total, offerPct), hasOffer = offerPct > 0 && bill.discount > 0;
+  const totalPaise = Math.round(bill.net * 100), walletShort = !!wallet && wallet.balancePaise < totalPaise;
 
   const onSubmit = async (values: CheckoutValues) => {
     setSaveError(null);
@@ -69,6 +75,14 @@ export function Step4Checkout() {
       return;
     }
     if (res.skipped) toast("Database is not configured, so this booking was not saved online.");
+    // Approved agencies: the server prices the bill from the agency's own account (the browser only supplies the booking reference).
+    let agencyOffer: { percent: number; discount: number; net: number; gross: number } | undefined;
+    if (offerData?.approved && !res.skipped) {
+      const fr = await fetch("/api/bookings/finalize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingRef: res.ref ?? ref }) }).catch(() => null);
+      const fj = (await fr?.json().catch(() => ({}))) as { error?: string; applied?: boolean; percent?: number; discount?: number; net?: number; gross?: number } | undefined;
+      if (!fr || !fr.ok) { setPaying(false); setSaveError(fj?.error ?? "We couldn't apply your agency offer. Nothing was charged. Please try again."); return; }
+      if (fj?.applied) agencyOffer = { percent: fj.percent ?? 0, discount: fj.discount ?? 0, net: fj.net ?? quote.totals.total, gross: fj.gross ?? quote.totals.total };
+    }
     if (values.paymentMethod === "wallet") {
       if (res.skipped) { setPaying(false); setSaveError("The booking couldn't be saved online, so the wallet can't be charged. Please try again."); return; }
       const pr = await fetch("/api/wallet/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingRef: res.ref ?? ref }) }).catch(() => null);
@@ -84,6 +98,7 @@ export function Step4Checkout() {
         { fullName: values.fullName, email: values.email, phone: values.phone, company: values.company || undefined, gstin: values.gstin || undefined, address: values.address },
         values.paymentMethod as PaymentMethod,
         res.ref ?? ref,
+        agencyOffer,
       );
       update({ receipt });
     }, 1500);
@@ -153,6 +168,13 @@ export function Step4Checkout() {
         <Card className="p-5 sm:p-6">
           <h3 className="mb-3 text-lg font-bold text-navy-900 dark:text-zinc-50">{t("Price breakdown")}</h3>
           <PriceBreakdown quote={quote} adType={state.adType} tintColor={state.enhancements.tintColor} showEditions />
+          {hasOffer && (
+            <dl className="mt-3 space-y-1 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-500/40 dark:bg-emerald-500/10" data-agency-offer>
+              <div className="flex justify-between"><dt>{t("Subtotal")}</dt><dd className="tabular-nums">{formatINR(bill.gross, { decimals: true })}</dd></div>
+              <div className="flex justify-between font-semibold text-emerald-800 dark:text-emerald-200"><dt>{t("Agency offer")} (−{offerPct}%)</dt><dd className="tabular-nums">−{formatINR(bill.discount, { decimals: true })}</dd></div>
+              <div className="flex justify-between border-t border-emerald-300 pt-1 text-base font-extrabold"><dt>{t("Net payable")}</dt><dd className="tabular-nums">{formatINR(bill.net, { decimals: true })}</dd></div>
+            </dl>
+          )}
           <div className="mt-4">
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5 h-4 w-4 accent-navy-800" aria-invalid={!!errors.terms} {...register("terms")} />
@@ -168,7 +190,7 @@ export function Step4Checkout() {
               </>
             ) : (
               <>
-                <Lock className="h-4 w-4" aria-hidden="true" /> {t("Pay {amount}", { amount: formatINR(quote.totals.total, { decimals: true }) })}
+                <Lock className="h-4 w-4" aria-hidden="true" /> {t("Pay {amount}", { amount: formatINR(bill.net, { decimals: true }) })}
               </>
             )}
           </Button>
