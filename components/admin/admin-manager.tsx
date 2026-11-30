@@ -6,7 +6,7 @@ import { createAdmin, promoteToAdmin, revokeAdmin, type ActionResult, type Admin
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
-import { useToast } from "@/components/ui/toast";
+import { usePopup, useToast } from "@/components/ui/toast";
 
 const card = "rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-700";
 const lbl = "mb-1 block text-sm font-semibold text-slate-800 dark:text-slate-100";
@@ -18,13 +18,14 @@ function Result({ r }: { r: ActionResult | null }) {
 
 export function AdminManager({ admins, serviceKey }: { admins: AdminRow[]; serviceKey: boolean }) {
   const toast = useToast();
+  const popup = usePopup();
   const [created, createAction, creating] = useActionState(createAdmin, null);
   const [promoted, promoteAction, promoting] = useActionState(promoteToAdmin, null);
   const [pending, start] = useTransition();
   const [revokeMsg, setRevokeMsg] = useState<ActionResult | null>(null);
 
-  function revoke(a: AdminRow) {
-    if (!window.confirm(`Remove admin access for ${a.email}?`)) return;
+  async function revoke(a: AdminRow) {
+    if (!(await popup.confirm({ title: "Remove admin access?", message: `${a.email} will no longer be able to sign in to the admin console.`, confirmLabel: "Remove access", tone: "danger" }))) return;
     start(async () => {
       const r = await revokeAdmin(a.id);
       setRevokeMsg(r);

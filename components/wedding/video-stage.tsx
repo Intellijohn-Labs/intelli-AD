@@ -41,11 +41,16 @@ export function VideoStage({ src, info, sprite, x, y, logo, selected, onSelect, 
   useEffect(() => { if (!logo) { setLogoImg(null); return; } let on = true; const im = new Image(); im.onload = () => { if (on) setLogoImg(im); }; im.src = logo; return () => { on = false; }; }, [logo]);
   const live = useRef({ sprite, quote, x, y, qx, qy, headerAnimConfig, footerAnimConfig, logoImg, logoSpec, texts });
   live.current = { sprite, quote, x, y, qx, qy, headerAnimConfig, footerAnimConfig, logoImg, logoSpec, texts };
+  const onScreen = useRef(true); // the overlay isn't redrawn while the stage is scrolled out of view or the tab is hidden
+  useEffect(() => {
+    const el = stage.current; if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => { onScreen.current = !!e?.isIntersecting; }); io.observe(el); return () => io.disconnect();
+  }, []);
   useEffect(() => {
     let raf = 0;
     const loop = () => {
       const c = cv.current, v = vref.current;
-      if (c && v) {
+      if (c && v && onScreen.current && !document.hidden) {
         const ctx = c.getContext("2d")!, L = live.current;
         ctx.clearRect(0, 0, c.width, c.height);
         if (L.sprite) paintOverlay(ctx, c.width, c.height, { sprite: L.sprite.sp, x: L.x, y: L.y, quote: L.quote ? { sprite: L.quote.sp, x: L.qx, y: L.qy } : null, headerAnimConfig: L.headerAnimConfig, footerAnimConfig: L.footerAnimConfig, logo: L.logoImg, logoSpec: L.logoSpec, texts: (L.texts ?? []).map((q) => ({ sprite: q.entry.sp, x: q.x, y: q.y, cfg: q.cfg })), t: v.currentTime });

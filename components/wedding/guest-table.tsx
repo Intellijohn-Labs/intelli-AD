@@ -2,7 +2,7 @@
 
 import { Download, Eye, FileUp, Loader2, Plus, Send, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
-import { useToast } from "@/components/ui/toast";
+import { usePopup, useToast } from "@/components/ui/toast";
 import { CooldownPill } from "./cooldown-pill";
 import { Input, Textarea } from "@/components/ui/field";
 import { guestsFromCsv, newId, parseGuests, SAMPLE_GUESTS_CSV, validPhone, type Guest } from "@/lib/wedding";
@@ -25,6 +25,7 @@ export function GuestTable({ guests, onChange, busyId, onSend, onPreview, cooldo
   onReplied: (phone: string) => void;
 }) {
   const toast = useToast();
+  const popup = usePopup();
   const fileRef = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(50); // long lists render a page at a time so 1,000+ guests stay responsive
   const shown = guests.slice(0, limit);
@@ -66,7 +67,7 @@ export function GuestTable({ guests, onChange, busyId, onSend, onPreview, cooldo
         <button type="button" onClick={downloadSample} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"><Download className="h-3.5 w-3.5" aria-hidden="true" /> Download sample CSV</button>
         <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv" className="sr-only" aria-label="Upload a CSV guest list" onChange={(e) => { void importCsv(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" onClick={() => setShowPaste((s) => !s)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"><Upload className="h-3.5 w-3.5" aria-hidden="true" /> Paste / import many</button>
-        {guests.length > 0 && <button type="button" onClick={() => { if (confirm("Remove every guest from the list?")) onChange([]); }} className="text-xs font-semibold text-slate-600 underline dark:text-slate-300">Clear all</button>}
+        {guests.length > 0 && <button type="button" onClick={async () => { if (await popup.confirm({ title: "Remove every guest?", message: `This clears all ${guests.length} guest${guests.length === 1 ? "" : "s"} from the list. Messages already sent are not affected.`, confirmLabel: "Remove all", tone: "danger" })) onChange([]); }} className="text-xs font-semibold text-slate-600 underline dark:text-slate-300">Clear all</button>}
       </div>
       {showPaste && (
         <div className="mb-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">

@@ -9,7 +9,7 @@ import { Providers } from "@/components/providers";
 import { THEME_INIT_SCRIPT } from "@/components/theme-provider";
 import { SPLASH_INIT_SCRIPT } from "@/components/brand/splash-script";
 import { SplashLoader } from "@/components/brand/splash-loader";
-import { AiRoboAssistant } from "@/components/ai-robo-assistant";
+import { AiRoboAssistantLazy } from "@/components/ai-robo-lazy";
 import { T } from "@/context/language-context";
 import { COMPANY } from "@/lib/company";
 import "./globals.css";
@@ -64,7 +64,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </ChromeOnly>
           <main id="main">{children}</main>
           <ChromeOnly><Footer /></ChromeOnly>
-          <AiRoboAssistant />
+          <AiRoboAssistantLazy />
         </Providers>
       </body>
     </html>

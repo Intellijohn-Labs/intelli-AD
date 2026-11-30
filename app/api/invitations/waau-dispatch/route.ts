@@ -84,13 +84,12 @@ export async function POST(req: Request) {
 
   const phone = normalizePhone(parsed.phone);
   // Same 2-per-24-hours guard as the studio, enforced here so direct API calls and retries can't skip it.
-  const until = parsed.guestReplied ? null : await cooldownFor(admin, phone);
+  const [until, pricing] = await Promise.all([parsed.guestReplied ? Promise.resolve(null) : cooldownFor(admin, phone), studioPricing(admin)]); // independent lookups, run together
   if (until) {
     const wait = until - Date.now();
     return NextResponse.json({ code: "cooldown", cooldownUntil: until, retryAfterSec: Math.ceil(wait / 1000), error: `This number already received ${COOLDOWN_MAX} invitations in the last 24 hours. You can send again in ${clock(wait)}, or confirm the guest replied.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(wait / 1000)), "Cache-Control": "no-store" } });
   }
   // Studio billing (set by the admin; off until the wallet SQL is run). Premium templates must be unlocked from the wallet first.
-  const pricing = await studioPricing(admin);
   if (user && pricing.configured) {
     const ids = new Set<string>(); if (parsed.templateRef) ids.add(parsed.templateRef);
     if (parsed.invitationId) { const { data: inv } = await admin.from("wedding_invitations").select("template_id").eq("id", parsed.invitationId).maybeSingle(); const t = (inv as { template_id?: string } | null)?.template_id; if (t) ids.add(t); }

@@ -1,3 +1,4 @@
+import { IdlePrefetch, PrefetchOnIntent } from "@/components/admin/hub-prefetch";
 import { ArrowRight, ImageIcon, WalletCards, Mails, Megaphone, Monitor, Newspaper, Radio, ReceiptText, Sparkles, SignpostBig, UsersRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -5,7 +6,7 @@ import { newspapers } from "@/data/newspapers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-interface Module { title: string; desc: string; icon: ReactNode; href: string; badge: string; tone: string; cta: string; extra?: { href: string; label: string } }
+interface Module { prefetch?: string[]; title: string; desc: string; icon: ReactNode; href: string; badge: string; tone: string; cta: string; extra?: { href: string; label: string } }
 interface Soon { title: string; desc: string; icon: ReactNode }
 
 /** Row counts for the live badges. Never throws: a missing table or key just falls back to the plain badge. */
@@ -27,11 +28,11 @@ export default async function AdminOverview() {
   const c = await counts();
   const modules: Module[] = [
     { title: "Newspapers & Rates", desc: "Manage classified text, classified display and commercial display rates across all 9 publications.", icon: <Newspaper className="h-6 w-6" />, href: "/admin/rates", badge: c.rates != null ? `Live Rates · ${c.rates} rules` : "Live Rates", tone: "bg-[#D12014]", cta: "Manage rates" },
-    { title: "Invitation & Greeting Templates", desc: "Upload, show, hide or remove studio card and video templates, including your own company designs.", icon: <Mails className="h-6 w-6" />, href: "/admin/templates", badge: c.templates != null ? `Studio · ${c.templates} uploaded` : "Studio", tone: "bg-[#8C1C2B]", cta: "Manage templates", extra: { href: "/admin/invitations", label: "Built-in designs: show / hide" } },
+    { title: "Invitation & Greeting Templates", desc: "Every card and video template, built-in and uploaded: turn any on or off, remove it, make it Premium or upload new ones.", icon: <Mails className="h-6 w-6" />, href: "/admin/templates", prefetch: ["/api/admin/templates"], badge: c.templates != null ? `Studio · ${c.templates} uploaded` : "Studio", tone: "bg-[#8C1C2B]", cta: "Manage templates" },
     { title: "Bookings Monitor", desc: "View, verify and manage customer newspaper ad bookings.", icon: <ReceiptText className="h-6 w-6" />, href: "/admin/bookings", badge: c.bookings != null ? `Live · ${c.bookings} bookings` : "Live", tone: "bg-[#0F766E]", cta: "Open bookings" },
     { title: "Ad Banners (പ്രമോഷൻ പോസ്റ്ററുകൾ)", desc: "Manage the promotional posters and banners shown on the home page and in the studio.", icon: <ImageIcon className="h-6 w-6" />, href: "/admin/banners", badge: c.banners != null ? `Banners · ${c.banners}` : "Banners", tone: "bg-[#B45309]", cta: "Manage banners" },
     { title: "Admin Users", desc: "Manage admin accounts, roles and access permissions.", icon: <UsersRound className="h-6 w-6" />, href: "/admin/admins", badge: "Access", tone: "bg-[#1D4ED8]", cta: "Manage users" },
-    { title: "Studio Pricing & Wallets", desc: "Set card, video and premium-unlock prices, and view or credit user wallets.", icon: <WalletCards className="h-6 w-6" />, href: "/admin/wallets", badge: c.wallets != null ? `Wallets · ${c.wallets}` : "Wallets", tone: "bg-[#0E7490]", cta: "Manage pricing" },
+    { title: "Studio Pricing & Wallets", desc: "Set card, video and premium-unlock prices, and view or credit user wallets.", icon: <WalletCards className="h-6 w-6" />, href: "/admin/wallets", prefetch: ["/api/admin/pricing", "/api/admin/wallets"], badge: c.wallets != null ? `Wallets · ${c.wallets}` : "Wallets", tone: "bg-[#0E7490]", cta: "Manage pricing" },
     { title: "AI Settings", desc: "Configure the AI keys and models behind wording, quotes and artwork generation.", icon: <Sparkles className="h-6 w-6" />, href: "/admin/settings/ai", badge: "AI", tone: "bg-[#6D28D9]", cta: "Open AI settings" },
   ];
   const soon: Soon[] = [
@@ -46,6 +47,7 @@ export default async function AdminOverview() {
   ];
   return (
     <div>
+      <IdlePrefetch urls={["/api/admin/templates", "/api/admin/pricing", "/api/admin/wallets"]} />
       <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-[-0.03em] text-slate-900 dark:text-white"><Megaphone className="h-6 w-6" aria-hidden="true" /> Admin Hub</h1>
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Pick a module to manage it. Each one opens on its own page, and “All Modules” in the top bar brings you back here.</p>
 
@@ -63,6 +65,7 @@ export default async function AdminOverview() {
       <ul className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-admin-modules>
         {modules.map((m, i) => (
           <li key={m.title} className="reveal-up" style={{ "--i": i } as React.CSSProperties}>
+            <PrefetchOnIntent urls={m.prefetch ?? []} className="h-full">
             <div className="card-lift group relative flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_0_rgba(24,24,27,.04)] dark:border-slate-700 dark:bg-slate-900">
               <div className="flex items-start justify-between gap-2">
                 <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-white shadow-[0_2px_0_rgba(0,0,0,.35)] ${m.tone}`} aria-hidden="true">{m.icon}</span>
@@ -76,6 +79,7 @@ export default async function AdminOverview() {
               <p className="mt-4 inline-flex min-h-6 items-center gap-1 text-sm font-bold text-[#D12014] dark:text-sky-300">{m.cta} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></p>
               {m.extra && <Link href={m.extra.href} className="relative z-10 mt-2 inline-flex min-h-11 items-center self-start text-xs font-bold text-slate-700 underline underline-offset-2 hover:text-[#D12014] dark:text-slate-200">{m.extra.label}</Link>}
             </div>
+            </PrefetchOnIntent>
           </li>
         ))}
       </ul>

@@ -12,13 +12,15 @@ import { CooldownPill } from "./cooldown-pill";
 import { ModeSelector } from "./mode-selector";
 import { GreetingVideoStage } from "./video-stage";
 import { DispatchLog } from "./dispatch-log";
-import { StudioFullscreen } from "./studio-fullscreen";
+import dynamic from "next/dynamic";
 import { blockOfZone, loadImage, photoToDataUrl, renderGreetingSprite, renderOverlayTextSprite, renderWeddingCard, type CardZone, type GroupBox } from "@/lib/wedding-render";
 import { clock, COOLDOWN_WINDOW_MS, cooldownUntil, REPLIED_CONFIRM } from "@/lib/invitation-cooldown";
 import type { PublicTemplate } from "@/lib/custom-templates";
 import { OverlayHitLayer, useTextSprites } from "./overlay-layer";
 import { LogoControls, newTextBox, TextBoxEditor } from "./text-box-editor";
 import { useWallet } from "@/components/wallet/use-wallet";
+import { usePopup } from "@/components/ui/popup-provider";
+import { useSwr } from "@/lib/swr-lite";
 import { formatPaise, notifyWalletChanged } from "@/lib/wallet-shared";
 import Link from "next/link";
 import { ConfettiBurst } from "@/components/ui/confetti";
@@ -33,6 +35,8 @@ import { CUSTOM_TEMPLATE_ID, isPseudoTemplate, VIDEO_TEMPLATE_ID, EMPTY_DETAILS,
 import { cn } from "@/lib/utils";
 import type { Palette } from "@/lib/wedding";
 
+/** The fullscreen editor is large and only opens on demand, so it loads as its own chunk. */
+const StudioFullscreen = dynamic(() => import("./studio-fullscreen").then((m) => m.StudioFullscreen), { ssr: false });
 const TABS = ["Template", "Details", "Media", "Guests & share"] as const;
 
 const panel = "rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#26272B] dark:bg-[#131416]";
@@ -40,6 +44,7 @@ const panel = "rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:borde
 /** Invitation cards studio: pick one of 10 templates, enter the couple's details and media, let AI write the wording, then personalise and share on WhatsApp. */
 export function WeddingStudio() {
   const toast = useToast();
+  const popup = usePopup();
   // Invitation / Greeting mode lives in the URL (?mode=invitation | greeting); with neither the studio shows the mode selector first.
   const router = useRouter(), pathname = usePathname(), searchParams = useSearchParams();
   const modeParam = searchParams.get("mode");
@@ -81,7 +86,9 @@ export function WeddingStudio() {
   const [groups, setGroups] = useState<GroupBox[]>([]);
   const [zoom, setZoom] = useState(1); // preview canvas zoom only; the exported PNG is always rendered at full resolution
   const animCfg = (layer: "header" | "footer") => buildAnimConfig(layer === "header" ? d.videoHeaderAnim : d.videoFooterAnim, layer === "header" ? d.videoHeaderTiming : d.videoFooterTiming, layer, video?.info.duration ?? 0);
-  const [companies, setCompanies] = useState<PublicTemplate[]>([]), [companyId, setCompanyId] = useState<string | null>(null), [companyBusy, setCompanyBusy] = useState<string | null>(null);
+  const { data: companiesData } = useSwr<{ templates?: PublicTemplate[] }>("/api/templates", { maxAge: 5000, focus: true });
+  const companies = useMemo(() => companiesData?.templates ?? [], [companiesData]); // admin-published templates, cached and refreshed on focus
+  const [companyId, setCompanyId] = useState<string | null>(null), [companyBusy, setCompanyBusy] = useState<string | null>(null);
   const [replayKey, setReplayKey] = useState(0); // bumped to restart the preview clip from 0 s (animation replay)
   const [quoteSel, setQuoteSel] = useState(false); // video greetings: the footer quote's style controls are open
   const [selected, setSelected] = useState<CardZone["id"] | null>(null); // the text section whose toolbar is open (null = clean preview)
@@ -106,8 +113,8 @@ export function WeddingStudio() {
     try { const raw = JSON.parse(localStorage.getItem(REPLIED_KEY) ?? "{}") as Record<string, number>, cut = Date.now() - COOLDOWN_WINDOW_MS; setReplied(Object.fromEntries(Object.entries(raw).filter(([, t]) => t > cut))); } catch { /* ignore */ }
   }, []);
   const hasReplied = (phone: string) => validPhone(phone) && (replied[normalizePhone(phone)] ?? 0) > Date.now() - COOLDOWN_WINDOW_MS;
-  const markReplied = (phone: string) => {
-    if (!window.confirm(REPLIED_CONFIRM)) return;
+  const markReplied = async (phone: string) => {
+    if (!(await popup.confirm({ title: "Has this guest replied?", message: REPLIED_CONFIRM, confirmLabel: "Yes, they replied", tone: "brand" }))) return;
     const p = normalizePhone(phone), t = Date.now();
     setReplied((cur) => { const next = { ...cur, [p]: t }; try { localStorage.setItem(REPLIED_KEY, JSON.stringify(next)); } catch { /* ignore */ } return next; });
     setNow(t); toast("Marked as replied. You can message this number again.");
@@ -218,17 +225,12 @@ export function WeddingStudio() {
   const suits = (t: WeddingTemplate, ev: EventType) => templateSuits(t, ev);
 
   // Templates the admin disabled or deleted (/admin/invitations) are hidden; if the current pick is one of them, fall back to an active one.
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
-  const [premiumMap, setPremiumMap] = useState<Record<string, number>>({}), [premiumKnown, setPremiumKnown] = useState(false); // built-in template id -> unlock price (paise)
+  // Which templates are hidden / premium comes from a cached endpoint: repeat visits render from memory immediately and refresh quietly.
+  const { data: tplStatus } = useSwr<{ disabled?: string[]; deleted?: string[]; premium?: Record<string, number> }>("/api/invitations/templates/status", { maxAge: 15000, focus: true });
+  const hidden = useMemo<ReadonlySet<string>>(() => new Set([...(tplStatus?.disabled ?? []), ...(tplStatus?.deleted ?? [])]), [tplStatus]);
+  const premiumMap = useMemo<Record<string, number>>(() => tplStatus?.premium ?? {}, [tplStatus]), premiumKnown = !!tplStatus?.premium; // built-in template id -> unlock price (paise)
   const { data: wallet } = useWallet(0);
   const [unlocking, setUnlocking] = useState(false);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/invitations/templates/status").then((res) => (res.ok ? res.json() : null)).then((j: { disabled?: string[]; deleted?: string[]; premium?: Record<string, number> } | null) => {
-      if (live && j) { setHidden(new Set([...(j.disabled ?? []), ...(j.deleted ?? [])])); if (j.premium) { setPremiumMap(j.premium); setPremiumKnown(true); } }
-    }).catch(() => { /* offline or not configured: every template stays available */ });
-    return () => { live = false; };
-  }, []);
   const active = useMemo(() => TEMPLATES.filter((t) => !hidden.has(t.id)), [hidden]);
   useEffect(() => {
     if (!hydrated || !hidden.has(templateId)) return;
@@ -352,8 +354,8 @@ export function WeddingStudio() {
       const img = d.photos[0] ? await loadImage(d.photos[0]) : null;
       const img2 = d.photos[1] ? await loadImage(d.photos[1]) : null;
       const c = await renderWeddingCard({ template: tpl, details: rd, guest: previewGuest, photo: img, photo2: img2, width: zoom > 1 ? Math.round(1000 * zoom) : 560, onZones: (z) => { if (live) setZones(z); }, onGroups: (g) => { if (live) setGroups(g); } });
-      if (live) setPreview(c.toDataURL("image/png"));
-    }, 60);
+      if (live) setPreview(c.toDataURL("image/jpeg", 0.92)); // JPEG encodes several times faster than PNG and the card is opaque
+    }, 110); // debounced: rapid typing and slider drags redraw once they settle
     return () => { live = false; clearTimeout(t); };
   }, [hydrated, tpl, rd, d.photos, previewGuest, zoom]);
 
@@ -395,15 +397,6 @@ export function WeddingStudio() {
     return () => { live = false; };
   }, [guestPreview, tpl, rd, d.photos]);
 
-  // Company templates are fetched fresh (no cache) on open and whenever the tab regains focus, so a template the admin just published or hid shows up straight away.
-  useEffect(() => {
-    let live = true;
-    const load = () => { fetch("/api/templates", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j: { templates?: PublicTemplate[] } | null) => { if (live && j?.templates) setCompanies(j.templates); }).catch(() => undefined); };
-    load();
-    const onVis = () => { if (document.visibilityState === "visible") load(); };
-    document.addEventListener("visibilitychange", onVis); window.addEventListener("focus", load);
-    return () => { live = false; document.removeEventListener("visibilitychange", onVis); window.removeEventListener("focus", load); };
-  }, []);
   const CATEGORY_EVENT: Record<string, EventType> = { wedding: "wedding", birthday: "birthday", housewarming: "housewarming", baby: "babyshower", events: "engagement", inauguration: "inauguration", festival: "festival" };
   const pickCompany = async (t: PublicTemplate) => {
     if (companyBusy) return;
@@ -636,11 +629,16 @@ export function WeddingStudio() {
   }, [wallet, companyId, companies, templateId, premiumMap, tpl.name]);
   const unlockNow = async () => {
     if (!lockedInfo || unlocking) return;
+    if (wallet && wallet.balancePaise < lockedInfo.price) {
+      if (await popup.confirm({ title: "Add money to unlock", message: `${lockedInfo.name} costs ${formatPaise(lockedInfo.price)} and your wallet has ${formatPaise(wallet.balancePaise)}. Add money, then come back to unlock it.`, confirmLabel: "Add money", cancelLabel: "Not now", tone: "wallet" })) router.push("/wallet");
+      return;
+    }
+    if (!(await popup.confirm({ title: `Unlock ${lockedInfo.name}?`, message: `${formatPaise(lockedInfo.price)} will be taken from your wallet${wallet ? ` (balance ${formatPaise(wallet.balancePaise)} → ${formatPaise(Math.max(0, wallet.balancePaise - lockedInfo.price))})` : ""}. It stays unlocked for your account.`, confirmLabel: `Unlock for ${formatPaise(lockedInfo.price)}`, tone: "wallet" }))) return;
     setUnlocking(true);
     try {
       const res = await fetch("/api/wallet/unlock-template", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ templateId: lockedInfo.id }) });
       const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-      if (!res.ok) { toast(j.code === "insufficient-funds" ? `Your wallet balance is too low to unlock this. Add money at /wallet.` : j.error ?? "Couldn't unlock the template."); return; }
+      if (!res.ok) { toast.error(j.code === "insufficient-funds" ? "Your wallet balance is too low to unlock this." : j.error ?? "Couldn't unlock the template."); return; }
       toast(`${lockedInfo.name} unlocked for your account.`); notifyWalletChanged(); setCelebrate((c) => c + 1);
     } catch { toast("Couldn't reach the server."); } finally { setUnlocking(false); }
   };
@@ -815,7 +813,7 @@ export function WeddingStudio() {
                     <li key={c.id} data-company-template={c.id} className={!expanded && idx >= 2 ? (idx >= 5 ? "hidden" : idx >= 3 ? "hidden xl:block" : "hidden sm:block") : undefined}>
                       <button type="button" onClick={() => void pickCompany(c)} disabled={!!companyBusy || (c.media_type === "video" && !canMp4)} aria-pressed={on} className={cn("relative w-full rounded-lg border p-1.5 text-left card-lift disabled:opacity-60", on ? "border-[#D12014] ring-2 ring-[#D12014]" : "border-slate-200 dark:border-slate-700")}>
                         <div className="relative aspect-[1080/1500] w-full overflow-hidden rounded bg-slate-100 dark:bg-white/5">
-                          {c.media_type === "video" ? <video src={c.media_url} muted playsInline preload="metadata" className="pointer-events-none h-full w-full object-cover" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={c.media_url} alt={`${c.title} template`} draggable={false} onContextMenu={(e) => e.preventDefault()} className="pointer-events-none h-full w-full object-cover select-none" />}
+                          {c.media_type === "video" ? <video src={c.media_url} muted playsInline preload="none" className="pointer-events-none h-full w-full object-cover" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={c.media_url} alt={`${c.title} template`} loading="lazy" decoding="async" draggable={false} onContextMenu={(e) => e.preventDefault()} className="pointer-events-none h-full w-full object-cover select-none" />}
                           {c.premium && <span data-premium-badge className="absolute top-1.5 left-1.5 z-10 rounded-full bg-gradient-to-r from-[#B8860B] to-[#E3BE5C] px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#3B2A00] shadow">{wallet?.unlockedTemplateIds.includes(c.id) ? "✓ UNLOCKED" : `✨ Premium · ${formatPaise(c.unlock_price_paise ?? 0)}`}</span>}
                           {companyBusy === c.id && <div className="absolute inset-0 flex items-center justify-center bg-black/40"><Loader2 className="h-5 w-5 animate-spin text-white" aria-hidden="true" /></div>}
                         </div>
@@ -832,7 +830,7 @@ export function WeddingStudio() {
                       {(premiumMap[x.id] ? <span data-premium-badge className="absolute top-2.5 left-2.5 z-10 rounded-full bg-gradient-to-r from-[#B8860B] to-[#E3BE5C] px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#3B2A00] shadow">{wallet?.unlockedTemplateIds.includes(x.id) ? "✓ UNLOCKED" : `✨ Premium · ${formatPaise(premiumMap[x.id])}`}</span> : !premiumKnown && x.premium ? <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-gradient-to-r from-[#B8860B] to-[#E3BE5C] px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#3B2A00] shadow">✨ PREMIUM</span> : null)}
                       
                       <div className="aspect-[1080/1500] w-full overflow-hidden rounded bg-slate-100 dark:bg-white/5">
-                        {thumbs[x.id] ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={thumbs[x.id]} alt={`${x.name} template`} draggable={false} onContextMenu={(e) => e.preventDefault()} className="pointer-events-none h-full w-full object-cover select-none" /> : <div className="flex h-full items-center justify-center"><Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-hidden="true" /></div>}
+                        {thumbs[x.id] ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={thumbs[x.id]} alt={`${x.name} template`} loading="lazy" decoding="async" draggable={false} onContextMenu={(e) => e.preventDefault()} className="pointer-events-none h-full w-full object-cover select-none" /> : <div className="flex h-full items-center justify-center"><Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-hidden="true" /></div>}
                       </div>
                       <p className="mt-1.5 text-xs leading-tight font-bold text-slate-900 dark:text-white">{x.name}</p>
                       <p className="text-[11px] text-slate-600 dark:text-slate-300">{x.tagline}</p>
@@ -1145,8 +1143,8 @@ export function WeddingStudio() {
       )}
 
       {guestPreview && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-stone-950/75 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setGuestPreview(null); }}>
-          <div role="dialog" aria-modal="true" aria-label="Personalised card" className="flex max-h-[94vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl dark:bg-slate-900">
+        <div className="modal-backdrop fixed inset-0 z-[999] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-md sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setGuestPreview(null); }}>
+          <div role="dialog" aria-modal="true" aria-label="Personalised card" className="modal-sheet flex max-h-[94vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-3xl border border-white/60 bg-white/92 p-4 shadow-[0_30px_70px_-20px_rgba(15,23,42,0.55)] backdrop-blur-xl sm:rounded-3xl dark:border-white/10 dark:bg-[#17181C]/94">
             <div className="flex items-center justify-between"><h2 className="text-sm font-bold text-slate-900 dark:text-white">Card for {guestPreview.name || "this guest"}</h2><button type="button" aria-label="Close" onClick={() => setGuestPreview(null)} className="rounded-full p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button></div>
             {gens[guestPreview.id] && gens[guestPreview.id].sig === sigOf(guestPreview) ? (
               <div className="space-y-1.5" data-generated-file>

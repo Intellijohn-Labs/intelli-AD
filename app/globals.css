@@ -457,3 +457,13 @@ html.dark .proof-sheet .border-stone-800, html.dark .proof-sheet .border-slate-8
 .robo-dot:nth-child(3) { animation-delay: 0.3s; }
 .robo-pop { animation: robo-pop 0.28s var(--ease-spring, ease-out) both; }
 @media (prefers-reduced-motion: reduce) { .robo-bob, .robo-swing, .mk *, .mk, .robo-eye, .robo-antenna, .robo-shadow, .robo-dot, .robo-pop { animation: none !important; } }
+
+/* ── Popups & toasts (components/ui/popup-provider.tsx) and shared modal motion ───────────────────────────────────────────────── */
+@keyframes popup-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes modal-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-rise { from { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.96); } to { opacity: 1; transform: none; } }
+.popup-progress { animation-name: popup-progress; animation-timing-function: linear; animation-fill-mode: forwards; }
+/* For the existing studio / admin dialogs: a blurred backdrop and a panel that rises in (bottom sheet on phones, centred card from sm up). */
+.modal-backdrop { animation: modal-fade 0.2s ease-out both; }
+.modal-sheet { animation: modal-rise 0.32s var(--ease-spring, ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .popup-progress { display: none; } .modal-backdrop, .modal-sheet { animation: none !important; } }

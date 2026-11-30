@@ -42,17 +42,8 @@ function Thumb({ src, video, className }: { src: string; video: boolean; classNa
 
 interface Row { key: string; file: File; url: string; title: string; keep: boolean; problem: string | null; state: "idle" | "up" | "done" | "error"; error?: string }
 
-export function CompanyTemplates() {
+export function CompanyUploads({ onAdded }: { onAdded: (t: CustomTemplate) => void }) {
   const toast = useToast();
-  const [list, setList] = useState<CustomTemplate[] | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const load = useCallback(async () => {
-    const r = await fetch("/api/admin/templates", { cache: "no-store" });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { setLoadError(j.error ?? "Couldn't load templates."); setList([]); return; }
-    setLoadError(j.error ?? ""); setList(j.templates ?? []);
-  }, []);
-  useEffect(() => { void load(); }, [load]);
 
   // ── single upload ──
   const [s, setS] = useState<Meta>({ kind: "invitation", category: "wedding", greetingFormat: "Dear {Name}, {Place}", title: "" });
@@ -65,7 +56,7 @@ export function CompanyTemplates() {
     if (!sFile) { setSError("Choose an image or video."); return; }
     if (!s.title.trim()) { setSError("Enter a title."); return; }
     setSError(""); setSBusy(true);
-    try { const t = await publish(sFile, s); setList((l) => [t, ...(l ?? [])]); setSFile(null); setS((v) => ({ ...v, title: "" })); toast("Template published. It's live in the client studio."); }
+    try { const t = await publish(sFile, s); onAdded(t); setSFile(null); setS((v) => ({ ...v, title: "" })); toast("Template published. It's live in the client studio."); }
     catch (err) { setSError(err instanceof Error ? err.message : "Upload failed."); }
     finally { setSBusy(false); }
   };
@@ -103,35 +94,13 @@ export function CompanyTemplates() {
     const worker = async () => {
       for (let r = queue.shift(); r; r = queue.shift()) {
         patchRow(r.key, { state: "up", error: undefined });
-        try { const t = await publish(r.file, { ...b, title: r.title.trim() || titleFromFilename(r.file.name) }); setList((l) => [t, ...(l ?? [])]); patchRow(r.key, { state: "done" }); ok++; }
+        try { const t = await publish(r.file, { ...b, title: r.title.trim() || titleFromFilename(r.file.name) }); onAdded(t); patchRow(r.key, { state: "done" }); ok++; }
         catch (err) { patchRow(r.key, { state: "error", error: err instanceof Error ? err.message : "Failed" }); }
       }
     };
     await Promise.all([worker(), worker()]);
     setRunning(false);
     toast(ok ? `${ok} template${ok === 1 ? "" : "s"} published to the client studio.` : "Nothing was published. See the errors below.");
-  };
-
-  // ── existing grid ──
-  const [fKind, setFKind] = useState<"all" | TemplateKind>("all"), [fCat, setFCat] = useState<"all" | TemplateCategory>("all"), [busy, setBusy] = useState<string | null>(null);
-  const shown = (list ?? []).filter((t) => (fKind === "all" || t.kind === fKind) && (fCat === "all" || t.category === fCat));
-  const toggle = async (t: CustomTemplate) => {
-    setList((l) => (l ?? []).map((x) => (x.id === t.id ? { ...x, is_active: !t.is_active } : x))); // optimistic
-    const r = await fetch("/api/admin/templates", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: t.id, is_active: !t.is_active }) });
-    if (!r.ok) { setList((l) => (l ?? []).map((x) => (x.id === t.id ? { ...x, is_active: t.is_active } : x))); toast("Couldn't change that template."); }
-  };
-  const patchTpl = async (t: CustomTemplate, patch: { premium?: boolean; unlock_price_paise?: number | null }) => {
-    const before = t;
-    setList((l) => (l ?? []).map((x) => (x.id === t.id ? { ...x, ...patch } : x)));
-    const r = await fetch("/api/admin/templates", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: t.id, ...patch }) });
-    if (!r.ok) { const j = await r.json().catch(() => ({})); setList((l) => (l ?? []).map((x) => (x.id === t.id ? before : x))); toast(r.status === 500 ? "Couldn't save. Run supabase/wallet.sql first (it adds the premium columns)." : j.error ?? "Couldn't save."); }
-  };
-  const remove = async (t: CustomTemplate) => {
-    if (!window.confirm(`Delete "${t.title}"? This also removes its file and can't be undone.`)) return;
-    setBusy(t.id);
-    const r = await fetch("/api/admin/templates", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: t.id }) });
-    setBusy(null);
-    if (r.ok) setList((l) => (l ?? []).filter((x) => x.id !== t.id)); else toast("Couldn't delete that template.");
   };
 
   const kindSel = (v: TemplateKind, on: (k: TemplateKind) => void, id: string) => (
@@ -143,10 +112,7 @@ export function CompanyTemplates() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Company Templates</h1>
-        <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">Designs you publish here appear straight away in the client Invitation &amp; Greeting studio (Step 1), under the matching category. Images work for both types; videos are Greeting templates. The built-in designs (shown or hidden, not uploaded) are managed on <Link href="/admin/invitations" className="font-bold text-[#D12014] underline">Built-in designs</Link>.</p>
-      </div>
+      <div id="upload-templates"><h2 className="text-xl font-extrabold text-slate-900 dark:text-white">Upload new templates</h2><p className="mt-1 text-sm text-slate-700 dark:text-slate-300">Add your own designs: they show up in the library above (and in the client studio) as soon as they are published. Images work for both types; videos are Greeting templates.</p></div>
 
       <section className={card} aria-labelledby="single-h">
         <h2 id="single-h" className="mb-3 text-lg font-bold text-slate-900 dark:text-white">Upload one template</h2>
@@ -213,40 +179,6 @@ export function CompanyTemplates() {
         )}
       </section>
 
-      <section className={card} aria-labelledby="all-h">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <h2 id="all-h" className="text-lg font-bold text-slate-900 dark:text-white">Your templates {list ? `(${list.length})` : ""}</h2>
-          <div className="flex flex-wrap gap-2">
-            <select aria-label="Filter by type" className={cn(field, "w-auto")} value={fKind} onChange={(e) => setFKind(e.target.value as "all" | TemplateKind)}><option value="all">All types</option>{TEMPLATE_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select>
-            <select aria-label="Filter by category" className={cn(field, "w-auto")} value={fCat} onChange={(e) => setFCat(e.target.value as "all" | TemplateCategory)}><option value="all">All categories</option>{TEMPLATE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
-          </div>
-        </div>
-        {loadError && <p role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">{loadError}</p>}
-        {list === null ? <Loader2 className="h-5 w-5 animate-spin text-slate-500" aria-label="Loading" /> : shown.length === 0 ? <p className="py-6 text-center text-sm text-slate-600 dark:text-slate-300">No templates here yet.</p> : (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {shown.map((t) => (
-              <li key={t.id} className={cn("rounded-lg border border-slate-200 p-2 dark:border-slate-700", !t.is_active && "opacity-70")} data-template-id={t.id}>
-                <div className="aspect-[3/4] overflow-hidden rounded bg-slate-100 dark:bg-white/5"><Thumb src={t.media_url} video={t.media_type === "video"} className="h-full w-full object-cover" /></div>
-                <p className="mt-2 truncate text-sm font-bold text-slate-900 dark:text-white" title={t.title}>{t.title}</p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300">{TEMPLATE_KINDS.find((k) => k.id === t.kind)?.label} · {TEMPLATE_CATEGORIES.find((c) => c.id === t.category)?.label} · {t.media_type}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5" data-company-pricing={t.id}>
-                  {([["Free", false], ["Premium", true]] as const).map(([label, v]) => (
-                    <button key={label} type="button" role="radio" aria-checked={!!t.premium === v} onClick={() => void patchTpl(t, { premium: v })} className={cn("min-h-9 rounded-md border px-2.5 text-[11px] font-bold", !!t.premium === v ? "border-[#D12014] bg-[#D12014] text-white" : "border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200")}>{label}</button>
-                  ))}
-                  {t.premium && <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">₹<input type="number" min={0} aria-label={`${t.title} unlock price in rupees`} placeholder="default" defaultValue={t.unlock_price_paise != null ? t.unlock_price_paise / 100 : ""} onBlur={(e) => { const v = e.target.value.trim(); void patchTpl(t, { unlock_price_paise: v === "" ? null : Math.max(0, Math.round(Number(v) * 100)) }); }} className="h-9 w-16 rounded-md border border-slate-300 bg-white px-1.5 text-xs text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" /></label>}
-                </div>
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <button type="button" role="switch" aria-checked={t.is_active} aria-label={`${t.title}: ${t.is_active ? "active" : "hidden"}`} onClick={() => void toggle(t)} className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
-                    <span className={cn("relative h-5 w-9 rounded-full transition-colors", t.is_active ? "bg-emerald-600" : "bg-slate-400")}><span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all", t.is_active ? "left-[18px]" : "left-0.5")} /></span>
-                    {t.is_active ? "Active" : "Hidden"}
-                  </button>
-                  <button type="button" onClick={() => void remove(t)} disabled={busy === t.id} aria-label={`Delete ${t.title}`} className="rounded-md p-1.5 text-red-700 hover:bg-red-50 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-500/10">{busy === t.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

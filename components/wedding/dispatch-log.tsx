@@ -2,6 +2,7 @@
 
 import { Loader2, Play, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePopup } from "@/components/ui/toast";
 import { clock } from "@/lib/invitation-cooldown";
 import { TEMPLATES } from "@/lib/wedding";
 import { CooldownPill } from "./cooldown-pill";
@@ -27,6 +28,7 @@ const templateName = (id: string | null) => (id ? TEMPLATES.find((t) => t.id ===
  * Refreshes by itself every few seconds while anything is still queued; `refreshKey` bumps it right after the studio sends.
  */
 export function DispatchLog({ refreshKey, cooldownLeft, onReplied, hasReplied }: { refreshKey: number; cooldownLeft: (phone: string) => number; onReplied: (phone: string) => void; hasReplied: (phone: string) => boolean }) {
+  const popup = usePopup();
   const [tab, setTab] = useState<Tab>("all");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [counts, setCounts] = useState<Counts>({ total: 0, sent: 0, queued: 0, failed: 0 });
@@ -98,6 +100,10 @@ export function DispatchLog({ refreshKey, cooldownLeft, onReplied, hasReplied }:
     } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't delete that entry."); }
     setDeleting(null); await load(true);
   };
+  const askClear = async () => {
+    const what = tab === "all" ? "every entry" : `every ${LABEL[tab].toLowerCase()} entry`;
+    if (await popup.confirm({ title: tab === "all" ? "Clear the dispatch log?" : `Clear ${LABEL[tab].toLowerCase()} entries?`, message: `This removes ${what} (${inTab}) from your log. The 2-messages-per-24-hours safety limit still counts them, and messages already sent are not affected.`, confirmLabel: tab === "all" ? "Clear log" : `Clear ${LABEL[tab]}`, tone: "danger" })) void clearLog();
+  };
   const clearLog = async () => {
     setDeleting("all"); setNote(""); setConfirmClear(false);
     try {
@@ -128,17 +134,9 @@ export function DispatchLog({ refreshKey, cooldownLeft, onReplied, hasReplied }:
           <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5">
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} aria-hidden="true" /> Refresh
           </button>
-          {confirmClear ? (
-            <span role="alertdialog" aria-label="Confirm clearing the log" className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-2 py-1 text-xs font-bold text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200">
-              Clear {inTab} {tab === "all" ? "" : `${LABEL[tab].toLowerCase()} `}entr{inTab === 1 ? "y" : "ies"}?
-              <button type="button" onClick={() => void clearLog()} data-clear-confirm className="rounded-md bg-red-700 px-2 py-0.5 text-white hover:bg-red-800">Yes, clear</button>
-              <button type="button" onClick={() => setConfirmClear(false)} className="rounded-md px-2 py-0.5 hover:bg-red-100 dark:hover:bg-red-500/20">Cancel</button>
-            </span>
-          ) : (
-            <button type="button" onClick={() => setConfirmClear(true)} disabled={inTab === 0 || deleting !== null || loading} data-clear-log className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5">
+          <button type="button" onClick={() => void askClear()} disabled={inTab === 0 || deleting !== null || loading} data-clear-log className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5">
               {deleting === "all" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />} {tab === "all" ? "Clear Log" : `Clear ${LABEL[tab]}`}
             </button>
-          )}
         </div>
       </div>
       <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Every WhatsApp invitation you have sent through Waau Panel, newest first.{counts.queued > 0 ? " Checking again every few seconds while some are queued." : ""}</p>
@@ -199,8 +197,8 @@ export function DispatchLog({ refreshKey, cooldownLeft, onReplied, hasReplied }:
         </div>
       )}
       {watching?.videoUrl && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-stone-950/75 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setWatching(null); }} onKeyDown={(e) => { if (e.key === "Escape") setWatching(null); }}>
-          <div role="dialog" aria-modal="true" aria-label={`Video for ${watching.guestName}`} className="flex max-h-[94vh] w-full max-w-md flex-col gap-2 rounded-2xl bg-white p-3 shadow-2xl dark:bg-slate-900">
+        <div className="modal-backdrop fixed inset-0 z-[999] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-md sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setWatching(null); }} onKeyDown={(e) => { if (e.key === "Escape") setWatching(null); }}>
+          <div role="dialog" aria-modal="true" aria-label={`Video for ${watching.guestName}`} className="modal-sheet flex max-h-[94vh] w-full max-w-md flex-col gap-2 rounded-t-3xl border border-white/60 bg-white/92 p-3 shadow-[0_30px_70px_-20px_rgba(15,23,42,0.55)] backdrop-blur-xl sm:rounded-3xl dark:border-white/10 dark:bg-[#17181C]/94">
             <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-900 dark:text-white">Video for {watching.guestName}</h3><button type="button" aria-label="Close" onClick={() => setWatching(null)} className="rounded-md p-1 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"><X className="h-4 w-4" /></button></div>
             <video src={watching.videoUrl} controls autoPlay playsInline className="max-h-[78vh] w-full rounded-lg bg-black" />
           </div>

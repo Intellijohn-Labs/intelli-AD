@@ -28,7 +28,7 @@ async function requireAdmin() {
 }
 
 async function all(admin: NonNullable<ReturnType<typeof createAdminClient>>): Promise<Banner[]> {
-  const { data } = await admin.from("promotional_banners").select("*").order("sort_order").order("created_at", { ascending: false });
+  const { data } = await admin.from("promotional_banners").select("id, title, description, link_url, image_url, storage_path, placement, is_active, sort_order, created_at").order("sort_order").order("created_at", { ascending: false });
   return (data ?? []) as Banner[];
 }
 

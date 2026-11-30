@@ -5,6 +5,8 @@ import { studioPricing } from "@/lib/studio-pricing";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
+/** Public read-heavy list: the CDN may serve it for 5 s and refresh in the background for 30 s, so repeat visits and tab switches are instant while admin changes still show up within seconds. */
+const SWR = { "Cache-Control": "public, s-maxage=5, stale-while-revalidate=30" };
 
 /** Public: the active company templates for the client studio. Never fails the studio: a missing table / key just returns an empty list. */
 export async function GET() {
@@ -22,5 +24,5 @@ export async function GET() {
     const price = t.unlock_price_paise ?? pricing.defaultUnlockPaise;
     return { ...t, premium: pricing.configured && !!t.premium && price > 0, unlock_price_paise: price };
   });
-  return NextResponse.json({ templates: out as PublicTemplate[] }, { headers: NO_STORE });
+  return NextResponse.json({ templates: out as PublicTemplate[] }, { headers: SWR });
 }

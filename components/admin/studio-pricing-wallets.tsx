@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { Loader2, Search } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/ui/toast";
 import { formatPaise } from "@/lib/wallet-shared";
+import { useSwr } from "@/lib/swr-lite";
 
 const card = "rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-slate-900";
 const lbl = "mb-1 block text-sm font-semibold text-slate-800 dark:text-slate-100";
@@ -17,36 +18,32 @@ const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: 
 export function StudioPricingWallets() {
   const toast = useToast();
   const [price, setPrice] = useState({ imageCardRupees: "1", videoGreetingRupees: "2", defaultUnlockRupees: "29" }), [priceBusy, setPriceBusy] = useState(false), [priceMsg, setPriceMsg] = useState(""), [configured, setConfigured] = useState(true);
-  useEffect(() => { void (async () => {
-    const r = await fetch("/api/admin/pricing", { cache: "no-store" }), j = await r.json().catch(() => ({}));
-    if (r.ok) { setConfigured(j.configured); setPrice({ imageCardRupees: String(j.imageCardRupees), videoGreetingRupees: String(j.videoGreetingRupees), defaultUnlockRupees: String(j.defaultUnlockRupees) }); }
-  })(); }, []);
+  const { data: pricing, mutate: mutatePricing } = useSwr<{ configured: boolean; imageCardRupees: number; videoGreetingRupees: number; defaultUnlockRupees: number }>("/api/admin/pricing");
+  const dirty = useRef(false);
+  useEffect(() => { if (pricing && !dirty.current) { setConfigured(pricing.configured); setPrice({ imageCardRupees: String(pricing.imageCardRupees), videoGreetingRupees: String(pricing.videoGreetingRupees), defaultUnlockRupees: String(pricing.defaultUnlockRupees) }); } }, [pricing]);
   const savePrices = async (e: React.FormEvent) => {
     e.preventDefault(); setPriceMsg(""); setPriceBusy(true);
     const r = await fetch("/api/admin/pricing", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imageCardRupees: Number(price.imageCardRupees), videoGreetingRupees: Number(price.videoGreetingRupees), defaultUnlockRupees: Number(price.defaultUnlockRupees) }) });
     const j = await r.json().catch(() => ({}));
     setPriceBusy(false);
     if (!r.ok) { setPriceMsg(j.error ?? "Couldn't save."); return; }
-    setConfigured(true); toast("Studio prices saved. They apply to the next send or unlock.");
+    dirty.current = false; setConfigured(true); mutatePricing(() => ({ configured: true, imageCardRupees: Number(price.imageCardRupees), videoGreetingRupees: Number(price.videoGreetingRupees), defaultUnlockRupees: Number(price.defaultUnlockRupees) })); toast("Studio prices saved. They apply to the next send or unlock.");
   };
 
-  const [q, setQ] = useState(""), [rows, setRows] = useState<Row[] | null>(null), [err, setErr] = useState("");
-  const load = useCallback(async (query: string) => {
-    setErr("");
-    const r = await fetch(`/api/admin/wallets${query ? `?q=${encodeURIComponent(query)}` : ""}`, { cache: "no-store" }), j = await r.json().catch(() => ({}));
-    if (!r.ok) { setErr(j.error ?? "Couldn't load wallets."); setRows([]); return; }
-    setRows(j.wallets ?? []);
-  }, []);
-  useEffect(() => { void load(""); }, [load]);
-
+  const [q, setQ] = useState(""), [query, setQuery] = useState("");
+  const walletsUrl = `/api/admin/wallets${query ? `?q=${encodeURIComponent(query)}` : ""}`;
+  const { data: wd, error: werr, mutate: mutateWallets, reload: reloadWallets } = useSwr<{ wallets: Row[] }>(walletsUrl);
+  const rows: Row[] | null = wd ? wd.wallets ?? [] : werr ? [] : null, err = werr ?? "";
   const [adj, setAdj] = useState({ email: "", amount: "", note: "" }), [adjBusy, setAdjBusy] = useState(false), [adjMsg, setAdjMsg] = useState("");
   const adjust = async (e: React.FormEvent) => {
     e.preventDefault(); setAdjMsg(""); setAdjBusy(true);
+    const email = adj.email.trim().toLowerCase(), delta = Math.round(Number(adj.amount) * 100);
+    mutateWallets((d) => ({ wallets: (d?.wallets ?? []).map((w) => (w.email.toLowerCase() === email ? { ...w, balancePaise: Math.max(0, w.balancePaise + delta) } : w)) })); // optimistic: the row updates instantly
     const r = await fetch("/api/admin/wallets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: adj.email.trim(), amountRupees: Number(adj.amount), note: adj.note }) });
     const j = await r.json().catch(() => ({}));
     setAdjBusy(false);
-    if (!r.ok) { setAdjMsg(j.error ?? "Couldn't adjust the wallet."); return; }
-    toast(`Done. New balance ${formatPaise(j.balancePaise)}.`); setAdj((a) => ({ ...a, amount: "", note: "" })); void load(q);
+    if (!r.ok) { setAdjMsg(j.error ?? "Couldn't adjust the wallet."); void reloadWallets().catch(() => undefined); return; } // roll the optimistic change back to the server's truth
+    toast(`Done. New balance ${formatPaise(j.balancePaise)}.`); setAdj((a) => ({ ...a, amount: "", note: "" })); void reloadWallets().catch(() => undefined);
   };
 
   return (
@@ -59,7 +56,7 @@ export function StudioPricingWallets() {
         {!configured && <p role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">Run supabase/wallet.sql in the Supabase SQL editor first. Until then nothing is charged.</p>}
         <form onSubmit={savePrices} className="grid gap-3 sm:grid-cols-3">
           {([["imageCardRupees", "Image card dispatch (₹ per guest)"], ["videoGreetingRupees", "Video greeting dispatch (₹ per guest)"], ["defaultUnlockRupees", "Default premium unlock (₹, one-time)"]] as const).map(([k, label]) => (
-            <div key={k}><label htmlFor={`pr-${k}`} className={lbl}>{label}</label><input id={`pr-${k}`} data-price={k} type="number" min={0} max={10000} step="0.5" className={field} value={price[k]} onChange={(e) => setPrice({ ...price, [k]: e.target.value })} /></div>
+            <div key={k}><label htmlFor={`pr-${k}`} className={lbl}>{label}</label><input id={`pr-${k}`} data-price={k} type="number" min={0} max={10000} step="0.5" className={field} value={price[k]} onChange={(e) => { dirty.current = true; setPrice({ ...price, [k]: e.target.value }); }} /></div>
           ))}
           <div className="flex flex-wrap items-center gap-3 sm:col-span-3"><button type="submit" disabled={priceBusy} className={btn}>{priceBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}Save prices</button><span className="text-xs text-slate-600 dark:text-slate-300">Set a price to ₹0 to make that charge free.</span></div>
           {priceMsg && <p role="alert" className="text-sm font-semibold text-red-800 sm:col-span-3 dark:text-red-200">{priceMsg}</p>}
@@ -81,7 +78,7 @@ export function StudioPricingWallets() {
       <section className={card} aria-labelledby="wl-h">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <h2 id="wl-h" className="text-lg font-bold text-slate-900 dark:text-white">User wallets</h2>
-          <form onSubmit={(e) => { e.preventDefault(); void load(q.trim()); }} className="relative w-full sm:w-72"><label className="sr-only" htmlFor="wl-q">Search by email</label><Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input id="wl-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by email, press Enter" className={`${field} pl-9`} /></form>
+          <form onSubmit={(e) => { e.preventDefault(); setQuery(q.trim()); }} className="relative w-full sm:w-72"><label className="sr-only" htmlFor="wl-q">Search by email</label><Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input id="wl-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by email, press Enter" className={`${field} pl-9`} /></form>
         </div>
         {err && <p role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">{err}</p>}
         {rows === null ? <Loader2 className="h-5 w-5 animate-spin text-slate-500" aria-label="Loading" /> : rows.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 p-5 text-center text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">{q ? "No matching users." : "No wallets yet. They appear after a user's first top-up."}</p> : (
