@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { FileText, Gift, Heart, LogOut, Newspaper, UserRound } from "lucide-react";
+import { FileText, Gift, Heart, LogOut, Newspaper, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isStudioPath } from "@/components/layout/chrome-only";
@@ -9,6 +9,9 @@ import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/ui/toast";
 import { useI18n } from "@/context/language-context";
 import { useAuth } from "@/lib/auth";
+import { useWallet } from "@/components/wallet/use-wallet";
+import { WalletPill } from "@/components/wallet/wallet-pill";
+import { formatPaise } from "@/lib/wallet-shared";
 
 /** Profile avatar + dropdown (name, bookings, drafts, Logout). */
 export function AuthControl({ className }: { className?: string }) {
@@ -17,6 +20,7 @@ export function AuthControl({ className }: { className?: string }) {
   const { t } = useI18n();
   const toast = useToast();
   const [open, setOpen] = useState(false);
+  const { data: wallet } = useWallet(0, !!user);
   const wrap = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -34,7 +38,9 @@ export function AuthControl({ className }: { className?: string }) {
   const initials = user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const item = "flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100";
   return (
-    <div ref={wrap} className={`relative ${className ?? ""}`}>
+    <div className={`flex items-center gap-2 ${className ?? ""}`}>
+    <WalletPill />
+    <div ref={wrap} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={user.name} onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 dark:border-[#35363B] dark:text-[#FFFFFF] dark:hover:border-[#FFFFFF] dark:hover:text-white">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#D12014] text-[10px] font-bold text-white">{initials}</span>
@@ -49,6 +55,7 @@ export function AuthControl({ className }: { className?: string }) {
               <p className="truncate text-sm font-bold text-zinc-900">{user.name}</p>
               <p className="truncate text-xs text-zinc-500">{user.identifier}</p>
             </div>
+            {wallet && <Link role="menuitem" href="/wallet" onClick={() => setOpen(false)} className={`${item} justify-between`}><span className="inline-flex items-center gap-2"><Wallet className="h-4 w-4" /> Wallet</span><span className="font-bold tabular-nums">{formatPaise(wallet.balancePaise)}</span></Link>}
             {studio ? (
               <>
                 <Link role="menuitem" href="/invitation-cards?mode=invitation" onClick={() => setOpen(false)} className={item}><Heart className="h-4 w-4" /> Invitation Cards</Link>
@@ -66,6 +73,7 @@ export function AuthControl({ className }: { className?: string }) {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
     </div>
   );
 }

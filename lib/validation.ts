@@ -113,7 +113,7 @@ export const checkoutSchema = z.object({
     .refine((v) => v === "" || /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(v.toUpperCase()), "Enter a valid 15-character GSTIN")
     .optional(),
   address: z.string().trim().min(8, "Enter your billing address"),
-  paymentMethod: z.enum(["upi", "card", "netbanking"]),
+  paymentMethod: z.enum(["upi", "card", "netbanking", "wallet"]),
   terms: z.literal(true, { error: "Please accept the terms to continue" }),
 });
 export type CheckoutValues = z.infer<typeof checkoutSchema>;

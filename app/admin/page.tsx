@@ -1,4 +1,4 @@
-import { ArrowRight, ImageIcon, Mails, Megaphone, Monitor, Newspaper, Radio, ReceiptText, Sparkles, SignpostBig, UsersRound } from "lucide-react";
+import { ArrowRight, ImageIcon, WalletCards, Mails, Megaphone, Monitor, Newspaper, Radio, ReceiptText, Sparkles, SignpostBig, UsersRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { newspapers } from "@/data/newspapers";
@@ -13,13 +13,14 @@ async function counts() {
   const supabase = await createClient(), admin = createAdminClient();
   const n = async (q: PromiseLike<{ count: number | null; error: unknown }> | null) => { try { const r = q ? await q : null; return r && !r.error ? r.count : null; } catch { return null; } };
   const head = { count: "exact", head: true } as const;
-  const [rates, bookings, banners, templates] = await Promise.all([
+  const [rates, bookings, banners, templates, wallets] = await Promise.all([
     n(supabase ? supabase.from("publication_rates").select("*", head) : null),
     n(admin ? admin.from("bookings").select("*", head) : null),
     n(admin ? admin.from("promotional_banners").select("*", head) : null),
     n(admin ? admin.from("custom_templates").select("*", head) : null),
+    n(admin ? admin.from("user_wallets").select("*", head) : null),
   ]);
-  return { rates, bookings, banners, templates };
+  return { rates, bookings, banners, templates, wallets };
 }
 
 export default async function AdminOverview() {
@@ -30,6 +31,7 @@ export default async function AdminOverview() {
     { title: "Bookings Monitor", desc: "View, verify and manage customer newspaper ad bookings.", icon: <ReceiptText className="h-6 w-6" />, href: "/admin/bookings", badge: c.bookings != null ? `Live · ${c.bookings} bookings` : "Live", tone: "bg-[#0F766E]", cta: "Open bookings" },
     { title: "Ad Banners (പ്രമോഷൻ പോസ്റ്ററുകൾ)", desc: "Manage the promotional posters and banners shown on the home page and in the studio.", icon: <ImageIcon className="h-6 w-6" />, href: "/admin/banners", badge: c.banners != null ? `Banners · ${c.banners}` : "Banners", tone: "bg-[#B45309]", cta: "Manage banners" },
     { title: "Admin Users", desc: "Manage admin accounts, roles and access permissions.", icon: <UsersRound className="h-6 w-6" />, href: "/admin/admins", badge: "Access", tone: "bg-[#1D4ED8]", cta: "Manage users" },
+    { title: "Studio Pricing & Wallets", desc: "Set card, video and premium-unlock prices, and view or credit user wallets.", icon: <WalletCards className="h-6 w-6" />, href: "/admin/wallets", badge: c.wallets != null ? `Wallets · ${c.wallets}` : "Wallets", tone: "bg-[#0E7490]", cta: "Manage pricing" },
     { title: "AI Settings", desc: "Configure the AI keys and models behind wording, quotes and artwork generation.", icon: <Sparkles className="h-6 w-6" />, href: "/admin/settings/ai", badge: "AI", tone: "bg-[#6D28D9]", cta: "Open AI settings" },
   ];
   const soon: Soon[] = [

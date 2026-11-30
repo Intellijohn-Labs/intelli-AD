@@ -12,9 +12,11 @@ export type TemplateMedia = "image" | "video";
 export interface CustomTemplate {
   id: string; title: string; description: string; kind: TemplateKind; category: TemplateCategory; media_type: TemplateMedia; media_url: string;
   default_greeting_format: string; is_active: boolean; created_at: string;
+  /** Premium templates need a one-time wallet unlock; null price = the default unlock price. */
+  premium?: boolean; unlock_price_paise?: number | null;
 }
 /** What the public listing returns (no storage internals). */
-export type PublicTemplate = Omit<CustomTemplate, "is_active">;
+export type PublicTemplate = Omit<CustomTemplate, "is_active" | "premium" | "unlock_price_paise"> & { /** Premium (needs a one-time wallet unlock) and its effective unlock price in paise. */ premium?: boolean; unlock_price_paise?: number };
 
 export const MEDIA_TYPES: Record<string, { media: TemplateMedia; ext: string }> = {
   "image/png": { media: "image", ext: "png" }, "image/jpeg": { media: "image", ext: "jpg" }, "image/webp": { media: "image", ext: "webp" },

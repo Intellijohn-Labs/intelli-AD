@@ -4,7 +4,8 @@ import { MEDIA_TYPES, TEMPLATE_BUCKET, TEMPLATE_CATEGORIES, TEMPLATE_KINDS, type
 import { adminGate, NO_STORE, SETUP_HINT } from "@/lib/custom-templates-server";
 
 export const dynamic = "force-dynamic";
-const COLS = "id, title, description, kind, category, media_type, media_url, default_greeting_format, is_active, created_at";
+const BASE = "id, title, description, kind, category, media_type, media_url, default_greeting_format, is_active, created_at";
+const COLS = `${BASE}, premium, unlock_price_paise`; // the two newest columns come from supabase/wallet.sql
 const kind = z.enum(TEMPLATE_KINDS.map((k) => k.id) as [string, ...string[]]);
 const category = z.enum(TEMPLATE_CATEGORIES.map((c) => c.id) as [string, ...string[]]);
 const PATH = /^templates\/[0-9a-f-]{36}\.(png|jpg|webp|mp4|mov)$/;
@@ -20,6 +21,7 @@ const patchBody = z.object({
   id: z.string().uuid(),
   is_active: z.boolean().optional(), title: z.string().trim().min(1).max(80).optional(), description: z.string().trim().max(200).optional(),
   category: category.optional(), default_greeting_format: z.string().trim().max(120).optional(),
+  premium: z.boolean().optional(), unlock_price_paise: z.number().int().min(0).max(10_000_000).nullable().optional(),
 }).refine((v) => Object.keys(v).length > 1, "Nothing to change.");
 const deleteBody = z.object({ id: z.string().uuid() });
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status, headers: NO_STORE });
@@ -28,7 +30,8 @@ const fail = (status: number, error: string) => NextResponse.json({ error }, { s
 export async function GET(req: Request) {
   const g = await adminGate(req);
   if ("error" in g) return g.error;
-  const { data, error } = await g.admin.from("custom_templates").select(COLS).order("created_at", { ascending: false }).limit(1000);
+  let { data, error } = (await g.admin.from("custom_templates").select(COLS).order("created_at", { ascending: false }).limit(1000)) as { data: unknown[] | null; error: { message: string } | null };
+  if (error && /premium|unlock_price/.test(error.message)) ({ data, error } = (await g.admin.from("custom_templates").select(BASE).order("created_at", { ascending: false }).limit(1000)) as { data: unknown[] | null; error: { message: string } | null }); // wallet SQL not run yet
   if (error) { console.error("[admin/templates] list:", error.message); return NextResponse.json({ templates: [], setup: true, error: `Couldn't read templates. ${SETUP_HINT}` }, { headers: NO_STORE }); }
   return NextResponse.json({ templates: (data ?? []) as CustomTemplate[] }, { headers: NO_STORE });
 }

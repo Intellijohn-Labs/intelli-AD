@@ -9,11 +9,12 @@ import { formatDate, formatDateTime, formatINR } from "./utils";
 import { COMPANY } from "./company";
 import { tintOf } from "./tint-colors";
 
-export type PaymentMethod = "upi" | "card" | "netbanking";
+export type PaymentMethod = "upi" | "card" | "netbanking" | "wallet";
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   upi: "UPI",
   card: "Credit / Debit card",
   netbanking: "Net banking",
+  wallet: "Wallet",
 };
 
 export interface ReceiptData {

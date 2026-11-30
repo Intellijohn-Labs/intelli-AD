@@ -120,6 +120,12 @@ export function CompanyTemplates() {
     const r = await fetch("/api/admin/templates", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: t.id, is_active: !t.is_active }) });
     if (!r.ok) { setList((l) => (l ?? []).map((x) => (x.id === t.id ? { ...x, is_active: t.is_active } : x))); toast("Couldn't change that template."); }
   };
+  const patchTpl = async (t: CustomTemplate, patch: { premium?: boolean; unlock_price_paise?: number | null }) => {
+    const before = t;
+    setList((l) => (l ?? []).map((x) => (x.id === t.id ? { ...x, ...patch } : x)));
+    const r = await fetch("/api/admin/templates", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: t.id, ...patch }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); setList((l) => (l ?? []).map((x) => (x.id === t.id ? before : x))); toast(r.status === 500 ? "Couldn't save. Run supabase/wallet.sql first (it adds the premium columns)." : j.error ?? "Couldn't save."); }
+  };
   const remove = async (t: CustomTemplate) => {
     if (!window.confirm(`Delete "${t.title}"? This also removes its file and can't be undone.`)) return;
     setBusy(t.id);
@@ -223,6 +229,12 @@ export function CompanyTemplates() {
                 <div className="aspect-[3/4] overflow-hidden rounded bg-slate-100 dark:bg-white/5"><Thumb src={t.media_url} video={t.media_type === "video"} className="h-full w-full object-cover" /></div>
                 <p className="mt-2 truncate text-sm font-bold text-slate-900 dark:text-white" title={t.title}>{t.title}</p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">{TEMPLATE_KINDS.find((k) => k.id === t.kind)?.label} · {TEMPLATE_CATEGORIES.find((c) => c.id === t.category)?.label} · {t.media_type}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5" data-company-pricing={t.id}>
+                  {([["Free", false], ["Premium", true]] as const).map(([label, v]) => (
+                    <button key={label} type="button" role="radio" aria-checked={!!t.premium === v} onClick={() => void patchTpl(t, { premium: v })} className={cn("min-h-9 rounded-md border px-2.5 text-[11px] font-bold", !!t.premium === v ? "border-[#D12014] bg-[#D12014] text-white" : "border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200")}>{label}</button>
+                  ))}
+                  {t.premium && <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">₹<input type="number" min={0} aria-label={`${t.title} unlock price in rupees`} placeholder="default" defaultValue={t.unlock_price_paise != null ? t.unlock_price_paise / 100 : ""} onBlur={(e) => { const v = e.target.value.trim(); void patchTpl(t, { unlock_price_paise: v === "" ? null : Math.max(0, Math.round(Number(v) * 100)) }); }} className="h-9 w-16 rounded-md border border-slate-300 bg-white px-1.5 text-xs text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" /></label>}
+                </div>
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <button type="button" role="switch" aria-checked={t.is_active} aria-label={`${t.title}: ${t.is_active ? "active" : "hidden"}`} onClick={() => void toggle(t)} className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
                     <span className={cn("relative h-5 w-9 rounded-full transition-colors", t.is_active ? "bg-emerald-600" : "bg-slate-400")}><span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all", t.is_active ? "left-[18px]" : "left-0.5")} /></span>

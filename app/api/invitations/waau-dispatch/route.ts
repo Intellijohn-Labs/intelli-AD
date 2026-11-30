@@ -2,6 +2,8 @@ import { mp4Problem } from "@/lib/mp4-check";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { studioPricing, templateAccess } from "@/lib/studio-pricing";
+import { unlockedTemplateIds, walletApply } from "@/lib/wallet";
 import { clock, COOLDOWN_MAX } from "@/lib/invitation-cooldown";
 import { cooldownFor, deliver } from "@/lib/invitation-delivery";
 import { getSessionUser } from "@/lib/supabase/session";
@@ -29,6 +31,8 @@ const meta = z.object({
   videoPath: z.string().regex(/^dispatch\/video\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.mp4$/).optional(),
   eventTitle: z.string().trim().max(160).default(""),
   senderName: z.string().trim().max(160).default(""),
+  /** The company template (uuid) the card was made from, when it was picked from the admin-uploaded gallery. */
+  templateRef: z.string().trim().max(80).optional(),
 });
 
 const hits = new Map<string, number[]>();
@@ -85,6 +89,19 @@ export async function POST(req: Request) {
     const wait = until - Date.now();
     return NextResponse.json({ code: "cooldown", cooldownUntil: until, retryAfterSec: Math.ceil(wait / 1000), error: `This number already received ${COOLDOWN_MAX} invitations in the last 24 hours. You can send again in ${clock(wait)}, or confirm the guest replied.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(wait / 1000)), "Cache-Control": "no-store" } });
   }
+  // Studio billing (set by the admin; off until the wallet SQL is run). Premium templates must be unlocked from the wallet first.
+  const pricing = await studioPricing(admin);
+  if (user && pricing.configured) {
+    const ids = new Set<string>(); if (parsed.templateRef) ids.add(parsed.templateRef);
+    if (parsed.invitationId) { const { data: inv } = await admin.from("wedding_invitations").select("template_id").eq("id", parsed.invitationId).maybeSingle(); const t = (inv as { template_id?: string } | null)?.template_id; if (t) ids.add(t); }
+    if (ids.size) {
+      const owned = new Set(await unlockedTemplateIds(admin, user.id));
+      for (const id of ids) {
+        const acc = await templateAccess(admin, id, pricing);
+        if (acc.premium && !owned.has(id)) return NextResponse.json({ code: "template-locked", templateId: id, pricePaise: acc.unlockPaise, error: "This is a premium template. Unlock it from your wallet before sending." }, { status: 402 });
+      }
+    }
+  }
   const path = `dispatch/${parsed.invitationId ?? "adhoc"}/${crypto.randomUUID()}.${type.ext}`;
   const up = await admin.storage.from(BUCKET).upload(path, bytes, { contentType: type.mime, cacheControl: "31536000", upsert: false });
   if (up.error) {
@@ -113,6 +130,19 @@ export async function POST(req: Request) {
     } catch { /* the header check is best effort: a network hiccup must not block a good video */ }
   }
 
+  // Per-guest dispatch billing: debit the wallet atomically right before queueing; refunded below if the send doesn't go out.
+  const price = user && pricing.configured ? (videoUrl ? pricing.videoPaise : pricing.imagePaise) : 0;
+  const chargeRef = `dsp-${crypto.randomUUID()}`, chargeCat = videoUrl ? "video_dispatch" : "card_dispatch";
+  const refund = async () => { if (price > 0 && user) await walletApply(admin, user.id, "refund", price, chargeCat, chargeRef, `Refund: ${parsed.name}'s ${videoUrl ? "video" : "card"} wasn't sent`); };
+  if (price > 0 && user) {
+    const d = await walletApply(admin, user.id, "debit", price, chargeCat, chargeRef, `${videoUrl ? "Video greeting" : "Card"} to ${parsed.name}`);
+    if (!d.ok) {
+      await admin.storage.from(BUCKET).remove([path]); // the generated video itself stays, so the send can be retried after adding money
+      if (d.code === "insufficient_funds") return NextResponse.json({ code: "insufficient-funds", balancePaise: d.balancePaise, pricePaise: price, error: "Your wallet balance is too low to send this. Please add money and try again." }, { status: 402 });
+      return NextResponse.json({ error: "Couldn't take the sending fee from your wallet. Nothing was sent." }, { status: 503 });
+    }
+  }
+
   const row = {
     invitation_id: parsed.invitationId ?? null, created_by: user?.id ?? null, guest_name: parsed.name, guest_place: parsed.place, phone,
     message: parsed.message, invite_url: parsed.inviteUrl, asset_url: videoUrl ?? assetUrl, asset_type: videoUrl ? "mp4" : type.ext, status: "queued",
@@ -122,6 +152,7 @@ export async function POST(req: Request) {
   if (ins.error && videoUrl && /poster_url/.test(ins.error.message)) ins = await admin.from("invitation_dispatches").insert(row).select("id").single();
   if (ins.error || !ins.data) {
     console.error("[invitations/waau-dispatch] queue insert failed:", ins.error?.message);
+    await refund();
     return NextResponse.json({ error: "Couldn't queue the invitation. Run the invitation_dispatches SQL from supabase/schema.sql." }, { status: 502 });
   }
   const id = ins.data.id as string;
@@ -129,5 +160,6 @@ export async function POST(req: Request) {
   const proto = req.headers.get("x-forwarded-proto") ?? "https";
   const base = (process.env.NEXT_PUBLIC_SITE_URL || (host ? `${proto}://${host}` : "")).replace(/\/$/, "");
   const r = await deliver(admin, { id, phone, name: parsed.name, place: parsed.place, message: parsed.message, inviteUrl: parsed.inviteUrl, assetUrl: videoUrl ?? assetUrl, assetType: videoUrl ? "mp4" : type.ext, posterUrl: videoUrl ? assetUrl : null, eventTitle: parsed.eventTitle, senderName: parsed.senderName, base });
+  if (r.status === "failed") await refund();
   return NextResponse.json({ id, status: r.status, configured: r.configured, ...(r.via ? { via: r.via } : {}), assetUrl, ...(r.error ? { error: r.error } : {}) }, { status: r.status === "failed" ? 502 : 200, headers: { "Cache-Control": "no-store" } });
 }

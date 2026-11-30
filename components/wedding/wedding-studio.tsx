@@ -18,6 +18,9 @@ import { clock, COOLDOWN_WINDOW_MS, cooldownUntil, REPLIED_CONFIRM } from "@/lib
 import type { PublicTemplate } from "@/lib/custom-templates";
 import { OverlayHitLayer, useTextSprites } from "./overlay-layer";
 import { LogoControls, newTextBox, TextBoxEditor } from "./text-box-editor";
+import { useWallet } from "@/components/wallet/use-wallet";
+import { formatPaise, notifyWalletChanged } from "@/lib/wallet-shared";
+import Link from "next/link";
 import { ConfettiBurst } from "@/components/ui/confetti";
 import { AnimControls } from "./anim-controls";
 import { ColorControls } from "./anim-colors";
@@ -216,10 +219,13 @@ export function WeddingStudio() {
 
   // Templates the admin disabled or deleted (/admin/invitations) are hidden; if the current pick is one of them, fall back to an active one.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const [premiumMap, setPremiumMap] = useState<Record<string, number>>({}), [premiumKnown, setPremiumKnown] = useState(false); // built-in template id -> unlock price (paise)
+  const { data: wallet } = useWallet(0);
+  const [unlocking, setUnlocking] = useState(false);
   useEffect(() => {
     let live = true;
-    fetch("/api/invitations/templates/status").then((res) => (res.ok ? res.json() : null)).then((j: { disabled?: string[]; deleted?: string[] } | null) => {
-      if (live && j) setHidden(new Set([...(j.disabled ?? []), ...(j.deleted ?? [])]));
+    fetch("/api/invitations/templates/status").then((res) => (res.ok ? res.json() : null)).then((j: { disabled?: string[]; deleted?: string[]; premium?: Record<string, number> } | null) => {
+      if (live && j) { setHidden(new Set([...(j.disabled ?? []), ...(j.deleted ?? [])])); if (j.premium) { setPremiumMap(j.premium); setPremiumKnown(true); } }
     }).catch(() => { /* offline or not configured: every template stays available */ });
     return () => { live = false; };
   }, []);
@@ -564,10 +570,11 @@ export function WeddingStudio() {
   const sendGen = async (g: Guest, invId: string | null, gen: Gen): Promise<boolean> => {
     try {
       const fd = new FormData();
-      fd.append("meta", JSON.stringify({ invitationId: invId, name: g.name.trim(), place: g.place.trim(), phone: normalizePhone(g.phone), guestReplied: hasReplied(g.phone), ...(gen.videoPath ? { videoPath: gen.videoPath } : {}), message: whatsappMessage(rd, g, tpl.festival), eventTitle: isFestival ? fillName(d.customTitle.trim(), g.name) || tpl.festival?.title.en || EVENT_TITLE[rd.eventType].en : isCustomMode ? d.customTitle.trim() || EVENT_TITLE[rd.eventType].en : EVENT_TITLE[rd.eventType].en, senderName: isFestival || isCustomMode ? d.groom.trim() : (cfg.couple ? [rd.groom, rd.bride] : [rd.groom]).filter(Boolean).join(" & "), inviteUrl: invId ? inviteUrl(origin, invId, g) : "" }));
+      fd.append("meta", JSON.stringify({ invitationId: invId, templateRef: companyId ?? undefined, name: g.name.trim(), place: g.place.trim(), phone: normalizePhone(g.phone), guestReplied: hasReplied(g.phone), ...(gen.videoPath ? { videoPath: gen.videoPath } : {}), message: whatsappMessage(rd, g, tpl.festival), eventTitle: isFestival ? fillName(d.customTitle.trim(), g.name) || tpl.festival?.title.en || EVENT_TITLE[rd.eventType].en : isCustomMode ? d.customTitle.trim() || EVENT_TITLE[rd.eventType].en : EVENT_TITLE[rd.eventType].en, senderName: isFestival || isCustomMode ? d.groom.trim() : (cfg.couple ? [rd.groom, rd.bride] : [rd.groom]).filter(Boolean).join(" & "), inviteUrl: invId ? inviteUrl(origin, invId, g) : "" }));
       fd.append("card", gen.blob, "card.jpg");
       const res = await fetch("/api/invitations/waau-dispatch", { method: "POST", body: fd });
       const j = (await res.json().catch(() => ({}))) as { status?: "queued" | "sent" | "failed"; error?: string; code?: string; cooldownUntil?: number };
+      if (res.status === 402) { toast(j.error ?? "Your wallet can't cover this send. Open the Wallet to add money."); notifyWalletChanged(); return false; } // wallet short or premium template locked: leave the guest pending and stop the batch
       if (j.code === "cooldown") { // the server's guard: leave the guest as-is (not failed) and start the countdown
         if (j.cooldownUntil) { const p = normalizePhone(g.phone); setServerTimes((cur) => ({ ...(cur ?? {}), [p]: [j.cooldownUntil! - COOLDOWN_WINDOW_MS, j.cooldownUntil! - COOLDOWN_WINDOW_MS + 1] })); }
         setLogTick((t) => t + 1); toast(`${g.name}: ${j.error ?? "This number is in cooldown."}`); return true;
@@ -592,15 +599,45 @@ export function WeddingStudio() {
 
   const sendOne = async (g: Guest) => {
     if (busyId || batch || genRun || !g.name.trim() || !validPhone(g.phone)) return;
+    if (needUnlock()) return;
     if (cooldownLeft(g.phone) > 0) { toast(`${g.name}: this number is in cooldown. You can send again in ${clock(cooldownLeft(g.phone))}.`); return; }
     setBusyId(g.id);
-    try { await dispatchOne(g, await ensurePublished(), await loadPhotos()); } finally { setBusyId(null); setLogTick((t) => t + 1); }
+    try { await dispatchOne(g, await ensurePublished(), await loadPhotos()); } finally { setBusyId(null); setLogTick((t) => t + 1); notifyWalletChanged(); }
   };
 
   const candidates = guests.filter((g) => (g.status === "pending" || g.status === "failed") && g.name.trim() && validPhone(g.phone));
   const sendable = candidates.filter((g) => cooldownLeft(g.phone) === 0);
   const cooling = candidates.filter((g) => cooldownLeft(g.phone) > 0);
   const shortestWait = cooling.length ? Math.min(...cooling.map((g) => cooldownLeft(g.phone))) : 0;
+  // Premium templates: usable in the editor, but they must be unlocked (one-time, from the wallet) before generating or sending. Your own uploads are free.
+  const lockedInfo = useMemo(() => {
+    const owned = new Set(wallet?.unlockedTemplateIds ?? []);
+    const comp = companyId ? companies.find((c) => c.id === companyId) : undefined;
+    if (comp) return comp.premium && !owned.has(comp.id) ? { id: comp.id, price: comp.unlock_price_paise ?? 0, name: comp.title } : null;
+    if (isPseudoTemplate(templateId)) return null;
+    const price = premiumMap[templateId];
+    return price && !owned.has(templateId) ? { id: templateId, price, name: tpl.name } : null;
+  }, [wallet, companyId, companies, templateId, premiumMap, tpl.name]);
+  const unlockNow = async () => {
+    if (!lockedInfo || unlocking) return;
+    setUnlocking(true);
+    try {
+      const res = await fetch("/api/wallet/unlock-template", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ templateId: lockedInfo.id }) });
+      const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+      if (!res.ok) { toast(j.code === "insufficient-funds" ? `Your wallet balance is too low to unlock this. Add money at /wallet.` : j.error ?? "Couldn't unlock the template."); return; }
+      toast(`${lockedInfo.name} unlocked for your account.`); notifyWalletChanged(); setCelebrate((c) => c + 1);
+    } catch { toast("Couldn't reach the server."); } finally { setUnlocking(false); }
+  };
+  const needUnlock = () => { if (!lockedInfo) return false; toast(`${lockedInfo.name} is a premium template. Unlock it (${formatPaise(lockedInfo.price)}) before generating or sending.`); return true; };
+  const rateNow = !wallet ? 0 : isVideoMode ? wallet.pricing.videoPaise : wallet.pricing.imagePaise;
+  const unlockBar = lockedInfo && (
+    <div role="status" data-unlock-bar className="flex flex-wrap items-center gap-2 rounded-lg border border-[#B8860B]/50 bg-[#FFF8E1] p-2.5 text-xs font-semibold text-[#3B2A00] dark:bg-[#B8860B]/15 dark:text-amber-100">
+      <span className="min-w-0 flex-1">✨ <b>{lockedInfo.name}</b> is a premium template: preview and customise freely, unlock it once to send.</span>
+      {wallet && wallet.balancePaise < lockedInfo.price
+        ? <Link href="/wallet" className="inline-flex min-h-11 items-center rounded-lg bg-[#D12014] px-3 text-xs font-extrabold text-white">Add money to unlock ({formatPaise(lockedInfo.price)})</Link>
+        : <button type="button" onClick={() => void unlockNow()} disabled={unlocking || !wallet} data-unlock-btn className="btn-fx inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#D12014] px-3 text-xs font-extrabold text-white disabled:opacity-60">{unlocking && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}Unlock Template ({formatPaise(lockedInfo.price)})</button>}
+    </div>
+  );
   const fmtMs = (ms: number) => (ms >= 60000 ? `${Math.floor(ms / 60000)}m ${((ms % 60000) / 1000).toFixed(1)}s` : `${(ms / 1000).toFixed(1)}s`);
   const noun = isVideoMode ? "video" : "card";
   const toGenerate = sendable.filter((g) => !isReady(g));
@@ -609,6 +646,7 @@ export function WeddingStudio() {
 
   /** Stage 1: renders every valid guest's card / video once (timed) and caches it. Returns the guests that are now ready. */
   const generateAll = async (): Promise<Guest[]> => {
+    if (needUnlock()) return [];
     const list = candidates.filter((g) => cooldownLeft(g.phone) === 0 && !cachedGen(g));
     if (list.length === 0) return [];
     genAbort.current = false; setGenSummary(""); setGenRun({ done: 0, total: list.length });
@@ -631,9 +669,12 @@ export function WeddingStudio() {
 
   /** Stage 2: sends already-generated items (no rendering). */
   const runSend = async (all: Guest[]) => {
+    if (needUnlock()) return;
     const list = all.filter((g) => cooldownLeft(g.phone) === 0 && !!cachedGen(g));
     const skipped = all.length - list.length;
     if (list.length === 0) { setSendNote(skipped ? `All ${skipped} selected guest${skipped === 1 ? " is" : "s are"} in cooldown or need generating again.` : ""); return; }
+    const rate = wallet ? (isVideoMode ? wallet.pricing.videoPaise : wallet.pricing.imagePaise) : 0;
+    if (wallet && rate > 0 && wallet.balancePaise < rate * list.length) { setSendNote(`Sending ${list.length} ${isVideoMode ? "video" : "card"}${list.length === 1 ? "" : "s"} costs ${formatPaise(rate * list.length)} but your wallet has ${formatPaise(wallet.balancePaise)}. Add money, then send again.`); return; }
     setSendNote(skipped ? `Skipped ${skipped} guest${skipped === 1 ? "" : "s"} (cooldown timer, or generate again).` : "");
     setBatch({ done: 0, total: list.length });
     try {
@@ -645,7 +686,7 @@ export function WeddingStudio() {
         if (!gen) continue;
         if (!(await sendGen(list[i], invId, gen))) break;
       }
-    } finally { setBusyId(null); setBatch(null); setLogTick((t) => t + 1); }
+    } finally { setBusyId(null); setBatch(null); setLogTick((t) => t + 1); notifyWalletChanged(); }
     setCelebrate((c) => c + 1);
   };
   const generateOnly = async () => { if (busyAny) return; setSendNote(""); const made = await generateAll(); if (!made.length && toGenerate.length === 0) setSendNote(candidates.length && readyToSend.length === 0 ? `All ${candidates.length} guest${candidates.length === 1 ? " is" : "s are"} in cooldown. The shortest wait is ${clock(shortestWait)}.` : "Everything is already generated. Press Send All."); };
@@ -759,6 +800,7 @@ export function WeddingStudio() {
                       <button type="button" onClick={() => void pickCompany(c)} disabled={!!companyBusy || (c.media_type === "video" && !canMp4)} aria-pressed={on} className={cn("relative w-full rounded-lg border p-1.5 text-left card-lift disabled:opacity-60", on ? "border-[#D12014] ring-2 ring-[#D12014]" : "border-slate-200 dark:border-slate-700")}>
                         <div className="relative aspect-[1080/1500] w-full overflow-hidden rounded bg-slate-100 dark:bg-white/5">
                           {c.media_type === "video" ? <video src={c.media_url} muted playsInline preload="metadata" className="pointer-events-none h-full w-full object-cover" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={c.media_url} alt={`${c.title} template`} draggable={false} onContextMenu={(e) => e.preventDefault()} className="pointer-events-none h-full w-full object-cover select-none" />}
+                          {c.premium && <span data-premium-badge className="absolute top-1.5 left-1.5 z-10 rounded-full bg-gradient-to-r from-[#B8860B] to-[#E3BE5C] px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#3B2A00] shadow">{wallet?.unlockedTemplateIds.includes(c.id) ? "✓ UNLOCKED" : `✨ Premium · ${formatPaise(c.unlock_price_paise ?? 0)}`}</span>}
                           {companyBusy === c.id && <div className="absolute inset-0 flex items-center justify-center bg-black/40"><Loader2 className="h-5 w-5 animate-spin text-white" aria-hidden="true" /></div>}
                         </div>
                         <p className="mt-1.5 text-xs leading-tight font-bold text-slate-900 dark:text-white">{c.title}</p>
@@ -771,7 +813,7 @@ export function WeddingStudio() {
                   // Collapsed: only the first row shows at each width (2 / 3 / 5 cards, the upload tiles coming first); a selected template further down stays selected.
                   <li key={x.id} style={{ "--i": Math.min(i + lead, 12) } as React.CSSProperties} className={cn("reveal-up", !expanded && i + lead >= 2 ? (i + lead >= 5 ? "hidden" : i + lead >= 3 ? "hidden xl:block" : "hidden sm:block") : undefined)}>
                     <button type="button" onClick={() => pickTemplate(x)} aria-pressed={templateId === x.id} className={cn("relative w-full rounded-lg border p-1.5 text-left card-lift", templateId === x.id ? "border-[#D12014] ring-2 ring-[#D12014]" : "border-slate-200 dark:border-slate-700")}>
-                      {x.premium && <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-gradient-to-r from-[#B8860B] to-[#E3BE5C] px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#3B2A00] shadow">✨ PREMIUM</span>}
+                      {(premiumMap[x.id] ? <span data-premium-badge className="absolute top-2.5 left-2.5 z-10 rounded-full bg-gradient-to-r from-[#B8860B] to-[#E3BE5C] px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#3B2A00] shadow">{wallet?.unlockedTemplateIds.includes(x.id) ? "✓ UNLOCKED" : `✨ Premium · ${formatPaise(premiumMap[x.id])}`}</span> : !premiumKnown && x.premium ? <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-gradient-to-r from-[#B8860B] to-[#E3BE5C] px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#3B2A00] shadow">✨ PREMIUM</span> : null)}
                       
                       <div className="aspect-[1080/1500] w-full overflow-hidden rounded bg-slate-100 dark:bg-white/5">
                         {thumbs[x.id] ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={thumbs[x.id]} alt={`${x.name} template`} draggable={false} onContextMenu={(e) => e.preventDefault()} className="pointer-events-none h-full w-full object-cover select-none" /> : <div className="flex h-full items-center justify-center"><Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-hidden="true" /></div>}
@@ -971,6 +1013,18 @@ export function WeddingStudio() {
               </div>
               <div className="rounded-lg border border-[#25D366]/50 bg-[#25D366]/10 p-3">
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">2. Dispatch via Waau Panel</h2>
+                {unlockBar && <div className="mt-2">{unlockBar}</div>}
+                {wallet && (() => {
+                  const n = readyToSend.length || sendable.length, est = rateNow * n, short = rateNow > 0 && wallet.balancePaise < est;
+                  return (
+                    <p data-dispatch-billing className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-white/70 px-2.5 py-2 text-xs font-semibold text-slate-900 dark:bg-white/10 dark:text-white">
+                      <span>{rateNow > 0 ? `Rate: ${formatPaise(rateNow)}/${isVideoMode ? "video" : "card"}` : "Sending is free right now"}</span>
+                      {rateNow > 0 && <span>Estimated: {n} × {formatPaise(rateNow)} = <b>{formatPaise(est)}</b></span>}
+                      <span>Wallet: <b className={short ? "text-red-700 dark:text-red-300" : ""}>{formatPaise(wallet.balancePaise)}</b></span>
+                      {(short || wallet.balancePaise === 0) && <Link href="/wallet" data-add-money className="inline-flex min-h-11 items-center font-extrabold text-[#D12014] underline underline-offset-2">Add Money</Link>}
+                    </p>
+                  );
+                })()}
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   <button type="button" onClick={() => void generateOnly()} disabled={toGenerate.length === 0 || busyAny} data-gen-all className="btn-fx inline-flex items-center gap-1.5 rounded-lg bg-[#0A0B0D] px-4 py-2 text-sm font-extrabold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-white dark:text-slate-900">{genRun && !autoRun ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} Generate All ({toGenerate.length} {toGenerate.length === 1 ? "guest" : "guests"})</button>
                   <button type="button" onClick={() => void sendAll()} disabled={readyToSend.length === 0 || busyAny} data-send-all className="btn-fx inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-4 py-2 text-sm font-extrabold text-[#06371a] hover:brightness-95 disabled:opacity-40">{batch && !autoRun ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />} Send All via Waau Panel ({readyToSend.length} ready)</button>
@@ -1004,6 +1058,7 @@ export function WeddingStudio() {
 
         <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start" aria-label="Live card preview">
           <div className={cn(panel, "preview-halo space-y-3")}>
+            {unlockBar}
             <div data-preview-bar className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="min-w-0 truncate text-sm font-bold text-slate-900 max-sm:basis-full dark:text-white">Live preview · {tpl.name}</h2>
               <div className="flex shrink-0 items-center gap-2">

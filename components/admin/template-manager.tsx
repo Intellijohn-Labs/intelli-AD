@@ -18,13 +18,28 @@ const CATEGORY_LABEL: Record<TemplateCategory, string> = { wedding: "Wedding", b
 type Flags = { enabled: boolean; deleted: boolean };
 
 /** Admin grid of every invitation template: enable / disable, delete (soft) and restore. Changes apply to the studio within seconds. */
-export function TemplateManager({ initialDisabled, initialDeleted, available }: { initialDisabled: string[]; initialDeleted: string[]; available: boolean }) {
+type Access = { premium: boolean | null; unlockPaise: number | null };
+export function TemplateManager({ initialDisabled, initialDeleted, available, initialAccess, defaultUnlockPaise }: { initialDisabled: string[]; initialDeleted: string[]; available: boolean; initialAccess: Record<string, Access>; defaultUnlockPaise: number }) {
   const toast = useToast();
   const [flags, setFlags] = useState<Record<string, Flags>>(() => {
     const m: Record<string, Flags> = {};
     for (const t of TEMPLATES) m[t.id] = { enabled: !initialDisabled.includes(t.id), deleted: initialDeleted.includes(t.id) };
     return m;
   });
+  const [access, setAccess] = useState<Record<string, Access>>(initialAccess);
+  const isPremium = (t: WeddingTemplate) => access[t.id]?.premium ?? !!t.premium;
+  const savePrice = async (t: WeddingTemplate, change: { premium?: boolean | null; unlockPricePaise?: number | null }) => {
+    const before = access[t.id];
+    setAccess((a) => ({ ...a, [t.id]: { premium: change.premium !== undefined ? change.premium : a[t.id]?.premium ?? null, unlockPaise: change.unlockPricePaise !== undefined ? change.unlockPricePaise : a[t.id]?.unlockPaise ?? null } }));
+    setBusy(t.id);
+    try {
+      const res = await fetch("/api/admin/invitations/templates", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ templateId: t.id, ...change }) });
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(j.error || `Request failed (${res.status})`);
+      toast("Saved.");
+    } catch (e) { setAccess((a) => ({ ...a, [t.id]: before ?? { premium: null, unlockPaise: null } })); toast.error(e instanceof Error ? e.message : "Couldn't save the change."); }
+    finally { setBusy(null); }
+  };
   const [filter, setFilter] = useState<"all" | TemplateCategory>("all");
   const [q, setQ] = useState("");
   const [showDeleted, setShowDeleted] = useState(false);
@@ -114,13 +129,28 @@ export function TemplateManager({ initialDisabled, initialDeleted, available }: 
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">{CATEGORY_LABEL[t.category]}</span>
-                {t.premium && <span className="rounded-full bg-[#B8860B]/15 px-2 py-0.5 text-[10px] font-bold text-[#7A5A00] dark:text-[#E3BE5C]">Premium</span>}
+                {isPremium(t) && <span className="rounded-full bg-[#B8860B]/15 px-2 py-0.5 text-[10px] font-bold text-[#7A5A00] dark:text-[#E3BE5C]">Premium</span>}
                 {f.deleted
                   ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200">Deleted</span>
                   : <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", f.enabled ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200")}>{f.enabled ? "Active" : "Disabled"}</span>}
               </div>
               <p className="mt-1.5 text-sm leading-tight font-bold text-slate-900 dark:text-white">{t.name}</p>
               <p className="font-mono text-[11px] break-all text-slate-500 dark:text-slate-400">{t.id}</p>
+              {!f.deleted && (
+                <div className="mt-2 space-y-1.5" data-template-pricing={t.id}>
+                  <div role="radiogroup" aria-label={`${t.name} access`} className="flex gap-1">
+                    {([["Free", false], ["Premium", true]] as const).map(([label, v]) => (
+                      <button key={label} type="button" role="radio" aria-checked={isPremium(t) === v} disabled={pending} onClick={() => void savePrice(t, { premium: v })} className={cn("min-h-9 flex-1 rounded-md border px-2 text-[11px] font-bold", isPremium(t) === v ? "border-[#D12014] bg-[#D12014] text-white" : "border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200")}>{label}</button>
+                    ))}
+                  </div>
+                  {isPremium(t) && (
+                    <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">Unlock ₹
+                      <input type="number" min={0} step={1} aria-label={`${t.name} unlock price in rupees`} placeholder={String(defaultUnlockPaise / 100)} defaultValue={access[t.id]?.unlockPaise != null ? access[t.id]!.unlockPaise! / 100 : ""} onBlur={(e) => { const v = e.target.value.trim(); void savePrice(t, { unlockPricePaise: v === "" ? null : Math.max(0, Math.round(Number(v) * 100)) }); }} className="h-9 w-20 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+                      <span className="font-normal text-slate-500">blank = default</span>
+                    </label>
+                  )}
+                </div>
+              )}
               <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                 {f.deleted ? (
                   <button type="button" disabled={pending} onClick={() => void save(t, { deleted: false }, `Restored “${t.name}”.`)} className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#0A0B0D] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#17181C] disabled:opacity-60 dark:bg-[#D12014] dark:hover:bg-[#E83E32]"><ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" /> Restore</button>

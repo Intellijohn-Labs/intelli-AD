@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PublicTemplate } from "@/lib/custom-templates";
+import { studioPricing } from "@/lib/studio-pricing";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -9,12 +10,17 @@ const NO_STORE = { "Cache-Control": "no-store" };
 export async function GET() {
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ templates: [] satisfies PublicTemplate[] }, { headers: NO_STORE });
-  const { data, error } = await admin.from("custom_templates")
-    .select("id, title, description, kind, category, media_type, media_url, default_greeting_format, created_at")
-    .eq("is_active", true).order("created_at", { ascending: false }).limit(500);
+  const cols = "id, title, description, kind, category, media_type, media_url, default_greeting_format, created_at";
+  let { data, error } = (await admin.from("custom_templates").select(`${cols}, premium, unlock_price_paise`).eq("is_active", true).order("created_at", { ascending: false }).limit(500)) as { data: unknown[] | null; error: { message: string } | null };
+  if (error && /premium|unlock_price/.test(error.message)) ({ data, error } = (await admin.from("custom_templates").select(cols).eq("is_active", true).order("created_at", { ascending: false }).limit(500)) as { data: unknown[] | null; error: { message: string } | null }); // wallet SQL not run yet
   if (error) {
     console.error("[templates] read failed:", error.message);
     return NextResponse.json({ templates: [] satisfies PublicTemplate[] }, { headers: NO_STORE });
   }
-  return NextResponse.json({ templates: (data ?? []) as PublicTemplate[] }, { headers: NO_STORE });
+  const pricing = await studioPricing(admin);
+  const out = ((data ?? []) as (PublicTemplate & { premium?: boolean; unlock_price_paise?: number | null })[]).map((t) => {
+    const price = t.unlock_price_paise ?? pricing.defaultUnlockPaise;
+    return { ...t, premium: pricing.configured && !!t.premium && price > 0, unlock_price_paise: price };
+  });
+  return NextResponse.json({ templates: out as PublicTemplate[] }, { headers: NO_STORE });
 }

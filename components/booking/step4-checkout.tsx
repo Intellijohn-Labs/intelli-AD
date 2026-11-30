@@ -2,6 +2,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Loader2, Lock } from "lucide-react";
+import Link from "next/link";
+import { useWallet } from "@/components/wallet/use-wallet";
+import { formatPaise, notifyWalletChanged } from "@/lib/wallet-shared";
 import { useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { getAdType, getCategory } from "@/data/categories";
@@ -33,6 +36,8 @@ export function Step4Checkout() {
     defaultValues: { paymentMethod: "upi", fullName: "", email: "", phone: "", company: "", gstin: "", address: "" },
   });
   const method = watch("paymentMethod");
+  const { data: wallet } = useWallet(0);
+  const totalPaise = Math.round(quote.totals.total * 100), walletShort = !!wallet && wallet.balancePaise < totalPaise;
 
   const onSubmit = async (values: CheckoutValues) => {
     setSaveError(null);
@@ -44,6 +49,10 @@ export function Step4Checkout() {
     if (supabaseConfigured && state.artwork && !state.artwork.url) {
       setSaveError("Your artwork is still uploading or the upload failed. Go back to Compose and wait for “saved”, or upload it again.");
       return;
+    }
+    if (values.paymentMethod === "wallet") {
+      if (!wallet) { setSaveError("Sign in to pay from your wallet, or choose another payment method."); return; }
+      if (walletShort) { setSaveError(`Your wallet has ${formatPaise(wallet.balancePaise)} but this booking is ${formatPaise(totalPaise)}. Add money to your wallet, or choose another payment method.`); return; }
     }
     setPaying(true);
     const customer = { name: values.fullName, mobile: values.phone, email: values.email, address: values.address, company: values.company || undefined, gstin: values.gstin || undefined };
@@ -60,6 +69,13 @@ export function Step4Checkout() {
       return;
     }
     if (res.skipped) toast("Database is not configured, so this booking was not saved online.");
+    if (values.paymentMethod === "wallet") {
+      if (res.skipped) { setPaying(false); setSaveError("The booking couldn't be saved online, so the wallet can't be charged. Please try again."); return; }
+      const pr = await fetch("/api/wallet/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingRef: res.ref ?? ref }) }).catch(() => null);
+      const pj = (await pr?.json().catch(() => ({}))) as { error?: string } | undefined;
+      if (!pr || !pr.ok) { setPaying(false); setSaveError(pj?.error ?? "We couldn't take the payment from your wallet. Nothing was charged."); return; }
+      notifyWalletChanged();
+    }
     // Mock payment gateway: simulate a short processing delay.
     window.setTimeout(() => {
       const receipt = createReceipt(
@@ -116,14 +132,19 @@ export function Step4Checkout() {
 
         <fieldset>
           <legend className="mb-2 text-lg font-bold text-navy-900 dark:text-zinc-50">{t("Payment method")}</legend>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {(Object.keys(PAYMENT_LABEL) as PaymentMethod[]).map((m) => (
               <label key={m} className={cn("cursor-pointer rounded border px-3 py-3 text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-navy-500", method === m ? "border-navy-700 bg-navy-50 ring-1 ring-navy-700 dark:bg-navy-900/60" : "border-zinc-300 bg-white dark:bg-zinc-800")}>
                 <input type="radio" value={m} className="sr-only" {...register("paymentMethod")} />
-                {t(PAYMENT_LABEL[m])}
+                {t(PAYMENT_LABEL[m])}{m === "wallet" && wallet && <span className="mt-0.5 block text-xs font-normal text-zinc-600 dark:text-zinc-300">{formatPaise(wallet.balancePaise)} available</span>}
               </label>
             ))}
           </div>
+          {method === "wallet" && (
+            <p role="status" className={cn("mt-2 text-sm font-semibold", walletShort ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300")} data-wallet-checkout>
+              {!wallet ? "Sign in to pay from your wallet." : walletShort ? <>Not enough balance ({formatPaise(wallet.balancePaise)} available, {formatPaise(totalPaise)} needed). <Link href="/wallet" className="underline">Add money</Link></> : `${formatPaise(totalPaise)} will be deducted from your ${formatPaise(wallet.balancePaise)} balance.`}
+            </p>
+          )}
           <p className="mt-2 text-xs text-zinc-500">{t("Demo checkout: no real payment is taken and no card details are collected.")}</p>
         </fieldset>
       </div>
