@@ -468,13 +468,33 @@ html.dark .proof-sheet .border-stone-800, html.dark .proof-sheet .border-slate-8
 .modal-sheet { animation: modal-rise 0.32s var(--ease-spring, ease-out) both; }
 @media (prefers-reduced-motion: reduce) { .popup-progress { display: none; } .modal-backdrop, .modal-sheet { animation: none !important; } }
 
-/* New monkey mascot (components/ai-robo-assistant.tsx): float + tilt, hover wiggle, click hop. Transform only. */
-@keyframes monkey-float { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); } 50% { transform: translate3d(0, -6px, 0) rotate(2.5deg); } }
-@keyframes monkey-wiggle { 0%, 100% { transform: rotate(0) scale(1.06); } 20% { transform: rotate(-9deg) scale(1.08); } 40% { transform: rotate(8deg) scale(1.08); } 60% { transform: rotate(-6deg) scale(1.07); } 80% { transform: rotate(4deg) scale(1.06); } }
-@keyframes monkey-hop { 0% { transform: translate3d(0, 0, 0) scale(1, 1); } 25% { transform: translate3d(0, 0, 0) scale(1.12, 0.86); } 55% { transform: translate3d(0, -16px, 0) scale(0.94, 1.1); } 100% { transform: translate3d(0, 0, 0) scale(1, 1); } }
-.monkey-img { transform-origin: 50% 100%; filter: drop-shadow(0 4px 5px rgba(0,0,0,0.35)); }
-.monkey-img.robo-pose-home, .monkey-img.robo-pose-banana, .monkey-img.robo-pose-tea { animation: monkey-float 3.4s ease-in-out infinite; }
-.monkey-img.robo-pose-hang { transform-origin: 50% 0; }
-.monkey-img.monkey-hop { animation: monkey-hop 0.55s cubic-bezier(.3,.7,.4,1) 1 !important; }
-[data-robo-trigger]:hover .monkey-img:not(.monkey-hop) { animation: monkey-wiggle 0.7s ease-in-out 1; }
-@media (prefers-reduced-motion: reduce) { .monkey-img, .monkey-img.monkey-hop, [data-robo-trigger]:hover .monkey-img { animation: none !important; } }
+/* Robo Assistant (components/robo-bot.tsx): transform / opacity only, 60fps. */
+.rb { --rb-eye: #4FD8FF; overflow: visible; }
+.rb[data-mood="happy"] { --rb-eye: #FFB84D; }
+.rb[data-mood="thinking"] { --rb-eye: #FFB84D; }
+.rb * { transform-box: fill-box; }
+@keyframes rb-float { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -5px, 0); } }
+@keyframes rb-shadow { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(0.82); opacity: 0.55; } }
+@keyframes rb-blink { 0%, 90%, 100% { transform: scaleY(1); } 92%, 94% { transform: scaleY(0.08); } 96%, 98% { transform: scaleY(1); } 99% { transform: scaleY(0.08); } }
+@keyframes rb-glance { 0%, 18%, 100% { transform: translate3d(0, 0, 0); } 24%, 40% { transform: translate3d(2.2px, 0.4px, 0); } 48%, 64% { transform: translate3d(-2.2px, -0.4px, 0); } 72% { transform: translate3d(0, 0.6px, 0); } }
+@keyframes rb-tilt { 0%, 62%, 100% { transform: rotate(0deg); } 68%, 80% { transform: rotate(-7deg); } 86% { transform: rotate(3deg); } }
+@keyframes rb-glow { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.25); } }
+@keyframes rb-wave { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-26deg) translate3d(0, -5px, 0); } 50% { transform: rotate(12deg) translate3d(0, -7px, 0); } 75% { transform: rotate(-22deg) translate3d(0, -5px, 0); } }
+@keyframes rb-hand-bob { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -3px, 0); } }
+@keyframes rb-bar { 0%, 100% { transform: scaleY(0.4); } 50% { transform: scaleY(2.6); } }
+.rb-float { animation: rb-float 3.6s ease-in-out infinite; }
+.rb-shadow { transform-origin: 50% 50%; animation: rb-shadow 3.6s ease-in-out infinite; }
+.rb-head { transform-origin: 50% 100%; animation: rb-tilt 9s ease-in-out infinite; }
+.rb-glance { animation: rb-glance 7s ease-in-out infinite; }
+.rb-eye { transform-origin: 50% 50%; animation: rb-blink 5.2s infinite; } .rb-eye.r { animation-delay: 0.02s; }
+.rb-ant, .rb-core { transform-origin: 50% 50%; animation: rb-glow 2s ease-in-out infinite; }
+.rb-pod { transform-origin: 50% 50%; animation: rb-glow 3s ease-in-out infinite 0.4s; }
+.rb-hand-l { animation: rb-hand-bob 3.6s ease-in-out infinite 0.3s; }
+.rb-hand-r { transform-origin: 40% 100%; animation: rb-hand-bob 3.6s ease-in-out infinite 0.6s; }
+.rb[data-wave="1"] .rb-hand-r { animation: rb-wave 0.9s ease-in-out infinite; }
+.rb-eyes-happy { opacity: 0; } .rb[data-mood="happy"] .rb-eyes-happy { opacity: 1; } .rb[data-mood="happy"] .rb-eyes-open { opacity: 0; }
+.rb[data-mood="thinking"] .rb-glance { animation-duration: 1.6s; }
+.rb-wave { opacity: 0; transition: opacity 0.2s; } .rb[data-talk="1"] .rb-wave { opacity: 1; }
+.rb-bar { transform-origin: 50% 50%; } .rb[data-talk="1"] .rb-bar { animation: rb-bar 0.7s ease-in-out infinite; }
+.rb-bar.b1 { animation-delay: 0.1s !important; } .rb-bar.b2 { animation-delay: 0.22s !important; } .rb-bar.b3 { animation-delay: 0.05s !important; } .rb-bar.b4 { animation-delay: 0.3s !important; }
+@media (prefers-reduced-motion: reduce) { .rb *, .rb { animation: none !important; } }

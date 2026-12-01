@@ -1,7 +1,7 @@
 import { COMPANY } from "@/lib/company";
 
 /**
- * Robo Monkey's English-only help engine: a keyword-scored knowledge base for the wallet, the Invitation & Greeting Studio,
+ * Robo Assistant's English-only help engine: a keyword-scored knowledge base for the wallet, the Invitation & Greeting Studio,
  * newspaper ad booking / tracking and Agency / Akshaya accounts. Runs in the browser (instant, free) and knows the signed-in
  * user's live wallet balance and the current prices when the wallet has loaded.
  */
@@ -13,12 +13,12 @@ const img = (c: GuideCtx) => rupees(c.imagePaise ?? 100), vid = (c: GuideCtx) =>
 const P1 = COMPANY.phones[0].display, MAIL = COMPANY.email;
 
 export const NUDGES = [
-  "Hi, I'm Robo Monkey! Need help with your Wallet, Studio cards, or Newspaper ads? Click me anytime.",
-  "I'm Robo Monkey — ask me anything about wallet balance, template unlocks, or booking an ad!",
+  "Hi, I'm Robo Assistant! Need help with your Wallet, Studio cards, or Newspaper ads? Click me anytime.",
+  "I'm Robo Assistant — ask me anything about wallet balance, template unlocks, or booking an ad!",
   "Have a question about the site or your wallet? Click me, I'm here to assist you!",
 ];
 
-export const GUIDE_GREETING = (balance: string | null) => `Hi, I'm Robo Monkey 🐵, your guide to the AI Ad Manager. Ask me about your wallet, the Invitation & Greeting Studio, newspaper ad booking, or Agency accounts.${balance ? ` Your wallet balance is ${balance}.` : ""}`;
+export const GUIDE_GREETING = (balance: string | null) => `Hi, I'm Robo Assistant 🤖, your guide to the AI Ad Manager. Ask me about your wallet, the Invitation & Greeting Studio, newspaper ad booking, or Agency accounts.${balance ? ` Your wallet balance is ${balance}.` : ""}`;
 
 export const GUIDE_CHIPS: { label: string; q: string }[] = [
   { label: "How does the wallet work?", q: "How does the wallet work?" },
@@ -71,7 +71,7 @@ const KB: G[] = [
   { id: "hi", keys: ["hi", "hello", "hey", "good morning", "good afternoon", "good evening", "who are you", "what can you do"],
     a: (c) => GUIDE_GREETING(c.balancePaise !== null ? rupees(c.balancePaise) : null) },
   { id: "thanks", keys: ["thanks", "thank you", "thx", "great", "perfect", "bye", "goodbye"],
-    a: () => "You're welcome! I'm always one click away if you need anything else. 🐵" },
+    a: () => "You're welcome! I'm always one click away if you need anything else. 🤖" },
 ];
 
 const FALLBACK = "I'm not sure about that one yet. I can help with your wallet and prices, the Invitation & Greeting Studio, newspaper ad booking and tracking, and Agency accounts. Try one of the quick questions, or chat with our team on WhatsApp.";
