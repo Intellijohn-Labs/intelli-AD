@@ -87,11 +87,11 @@ export function AiRoboAssistant() {
       {open && (
         <div role="dialog" aria-label="Chat with Robo" className={cn("robo-pop fixed z-[55] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#131416]",
           place ? "" : cn("w-[min(23rem,calc(100vw-1.5rem))]", onBook ? "right-3 bottom-[14rem] h-[min(32rem,calc(100dvh-16rem))] lg:right-5 lg:bottom-[8.75rem] lg:h-[min(32rem,calc(100dvh-11.5rem))]" : "right-3 bottom-[8.75rem] h-[min(32rem,calc(100dvh-11.5rem))] sm:right-5"))} style={place ?? undefined}>
-          <div className="flex items-center gap-2 bg-[#0A0B0D] px-3 py-2 text-white">
+          <div className="flex items-center gap-1.5 bg-[#0A0B0D] px-2.5 py-2 text-white">
             <span className="flex h-10 w-9 shrink-0 items-center justify-center overflow-hidden"><RoboBot mood="happy" talk={thinking} size={28} shadow={false} className="rb-pearl" /></span>
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">Robo Assistant</p><p className="truncate text-[11px] text-slate-300">{thinking ? "Thinking…" : "Online · Here to help"}</p></div>
-            <a href={waLink()} target="_blank" rel="noopener noreferrer" data-robo-wa-header className="no-touch inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-[#25D366] px-2.5 text-xs font-extrabold text-[#06371a] hover:brightness-95"><MessageCircle className="h-4 w-4" aria-hidden="true" /> WhatsApp</a>
-            {pos && <button type="button" onClick={resetPos} aria-label="Move Robo back to the bottom-right corner" title="Reset position" className="no-touch inline-flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10"><RotateCcw className="h-4 w-4" aria-hidden="true" /></button>}
+            <a href={waLink()} target="_blank" rel="noopener noreferrer" data-robo-wa-header aria-label="Chat with our team on WhatsApp" title="WhatsApp" className="no-touch inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#25D366] text-[#06371a] hover:brightness-95"><MessageCircle className="h-5 w-5" aria-hidden="true" /></a>
+            {pos && <button type="button" onClick={resetPos} aria-label="Move Robo back to the bottom-right corner" title="Reset position" className="no-touch inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10"><RotateCcw className="h-4 w-4" aria-hidden="true" /></button>}
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="no-touch inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10"><X className="h-5 w-5" aria-hidden="true" /></button>
           </div>
           <div ref={listRef} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-3 text-sm">
