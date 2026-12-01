@@ -17,7 +17,7 @@ import { blockOfZone, loadImage, photoToDataUrl, renderGreetingSprite, renderOve
 import { clock, COOLDOWN_WINDOW_MS, cooldownUntil, REPLIED_CONFIRM } from "@/lib/invitation-cooldown";
 import type { PublicTemplate } from "@/lib/custom-templates";
 import { OverlayHitLayer, useTextSprites } from "./overlay-layer";
-import { UnlockModal } from "./unlock-modal";
+import { PremiumUnlockModal } from "@/components/ui/premium-unlock-modal";
 import { CoinUnlockAnimation } from "@/components/ui/coin-unlock-animation";
 import { LogoControls, newTextBox, TextBoxEditor } from "./text-box-editor";
 import { useWallet } from "@/components/wallet/use-wallet";
@@ -736,7 +736,7 @@ export function WeddingStudio() {
     <div className="touch-comfort mx-auto w-full max-w-[94rem] px-4 py-8 sm:px-6 sm:py-10 lg:px-8" style={{ "--step-dir": stepDir } as React.CSSProperties}>
       <ConfettiBurst trigger={celebrate} />
       <CoinUnlockAnimation run={coinRun} label={coinLabel} />
-      {unlockOpen && lockedInfo && <UnlockModal name={lockedInfo.name} thumb={thumbs[lockedInfo.id]} pricePaise={lockedInfo.price} balancePaise={wallet?.balancePaise ?? null} busy={unlocking} onConfirm={() => void confirmUnlock()} onClose={() => { if (!unlocking) setUnlockOpen(false); }} />}
+      {unlockOpen && lockedInfo && <PremiumUnlockModal name={lockedInfo.name} thumb={thumbs[lockedInfo.id]} pricePaise={lockedInfo.price} balancePaise={wallet?.balancePaise ?? null} busy={unlocking} onConfirm={() => void confirmUnlock()} onClose={() => { if (!unlocking) setUnlockOpen(false); }} />}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <div role="tablist" aria-label="Card type" className="inline-flex rounded-full border border-slate-300 bg-white p-1 dark:border-slate-600 dark:bg-[#131416]">
           {([["invitation", "Invitation Cards"], ["greeting", "Greeting Cards"]] as const).map(([m, label]) => (

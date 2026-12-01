@@ -20,8 +20,8 @@ function SpinningCoin({ size = 72 }: { size?: number }) {
   );
 }
 
-/** Premium-template unlock confirmation: glass + gold, with the wallet breakdown (balance, fee, remaining). */
-export function UnlockModal({ name, thumb, pricePaise, balancePaise, busy, onConfirm, onClose }: { name: string; thumb?: string; pricePaise: number; balancePaise: number | null; busy: boolean; onConfirm: () => void; onClose: () => void }) {
+/** PremiumUnlockModal: premium-template unlock confirmation: glass + gold, with the wallet breakdown (balance, fee, remaining). */
+export function PremiumUnlockModal({ name, thumb, pricePaise, balancePaise, busy, onConfirm, onClose }: { name: string; thumb?: string; pricePaise: number; balancePaise: number | null; busy: boolean; onConfirm: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -51,12 +51,12 @@ export function UnlockModal({ name, thumb, pricePaise, balancePaise, busy, onCon
             {thumb && /* eslint-disable-next-line @next/next/no-img-element */ <img src={thumb} alt="" draggable={false} className="h-20 w-14 rounded-lg border border-[#E8B92F]/60 object-cover shadow-md" />}
           </div>
           <h2 className="relative mt-3 text-center text-lg font-extrabold text-slate-900 dark:text-amber-50">Unlock {name}</h2>
-          <div className="relative mt-1.5 flex justify-center"><span className="rounded-full border border-[#E8B92F]/60 bg-[#FFF3C4]/80 px-3 py-0.5 text-[11px] font-bold tracking-wide text-[#6B4A00] dark:bg-[#B8860B]/25 dark:text-amber-200">Lifetime Access · One-time</span></div>
+          <div className="relative mt-1.5 flex justify-center"><span className="rounded-full border border-[#E8B92F]/60 bg-[#FFF3C4]/80 px-3 py-0.5 text-[11px] font-bold tracking-[0.12em] text-[#6B4A00] dark:bg-[#B8860B]/25 dark:text-amber-200">PREMIUM TEMPLATE · LIFETIME UNLOCK</span></div>
 
           <dl className="relative mt-4 divide-y divide-[#E8B92F]/30 overflow-hidden rounded-2xl border border-[#E8B92F]/40 bg-white/60 text-sm dark:bg-white/5">
-            <div className="flex items-center justify-between px-3.5 py-2.5"><dt className="text-slate-600 dark:text-amber-100/70">Current Wallet Balance</dt><dd className="font-bold">{balancePaise === null ? "—" : formatPaise(balancePaise)}</dd></div>
-            <div className="flex items-center justify-between bg-[#FFF3C4]/50 px-3.5 py-2.5 dark:bg-[#B8860B]/15"><dt className="font-semibold text-[#7A5200] dark:text-amber-200">Template Unlock Fee</dt><dd className="font-extrabold text-[#B8760A] dark:text-amber-300">- {formatPaise(pricePaise)}</dd></div>
-            <div className="flex items-center justify-between px-3.5 py-2.5"><dt className="text-slate-600 dark:text-amber-100/70">Remaining Balance</dt><dd className="font-extrabold">{remaining === null ? "—" : formatPaise(remaining)}</dd></div>
+            <div className="flex items-center justify-between px-3.5 py-2.5"><dt className="text-slate-600 dark:text-amber-100/70">Wallet Balance</dt><dd className="font-bold">{balancePaise === null ? "—" : formatPaise(balancePaise)}</dd></div>
+            <div className="flex items-center justify-between bg-[#FFF3C4]/50 px-3.5 py-2.5 dark:bg-[#B8860B]/15"><dt className="font-semibold text-[#7A5200] dark:text-amber-200">Unlock Charge</dt><dd className="inline-flex items-center gap-1.5 font-extrabold text-[#B8760A] dark:text-amber-300"><span aria-hidden="true" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#8A5A00]/60 text-[9px] text-[#5A3A00]" style={{ background: "conic-gradient(from 210deg,#FFF3C4,#F2B632,#B8860B,#FFE08A,#F2B632,#FFF3C4)" }}>₹</span>- {formatPaise(pricePaise)}</dd></div>
+            <div className="flex items-center justify-between px-3.5 py-2.5"><dt className="text-slate-600 dark:text-amber-100/70">Balance After Unlock</dt><dd className="font-extrabold">{remaining === null ? "—" : formatPaise(remaining)}</dd></div>
           </dl>
 
           <div className="relative mt-4 flex gap-2.5">
