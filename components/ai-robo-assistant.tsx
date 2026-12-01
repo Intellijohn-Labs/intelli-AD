@@ -4,12 +4,21 @@ import { MessageCircle, Send, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { COMPANY } from "@/lib/company";
-import { answer, CHIPS, openingGreeting, teaserFor, timeGreeting, waLink, type RoboLang } from "@/lib/robo-kb";
+import { GUIDE_CHIPS, GUIDE_GREETING, guideAnswer, NUDGES } from "@/lib/robo-guide";
+import { waLink } from "@/lib/robo-kb";
+import { useWallet } from "@/components/wallet/use-wallet";
+import { formatPaise } from "@/lib/wallet-shared";
 import { cn } from "@/lib/utils";
 
 type Mood = "idle" | "happy" | "thinking";
 type Pose = "home" | "banana" | "tea" | "hang" | "run";
 interface Msg { id: number; from: "bot" | "me"; text: string; human?: boolean }
+
+/** The 3D cheeky monkey with a banana (public/images/monkey-mascot.png, transparent cutout). Idle float + tilt, a wiggle on hover and a bounce on click (see globals.css). */
+function MonkeyImg({ pose = "home", size = 56, hop = 0 }: { pose?: Pose; size?: number; hop?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img key={hop} src="/images/monkey-mascot.png" alt="Robo, the AI Ad Manager helper" width={Math.round(size * 0.555)} height={size} draggable={false} decoding="async" className={cn("monkey-img block select-none", hop > 0 && "monkey-hop", `robo-pose-${pose}`)} style={{ width: "auto", height: size }} />;
+}
 
 /** Robo-Monkey: a cute cybernetic monkey (metal ears, glowing LED eyes and antenna, articulated tail). `pose` drives the idle show: snacking, hanging, running. Transparent, no frame. */
 function RoboMonkey({ mood, pose = "home", size = 56 }: { mood: Mood; pose?: Pose; size?: number }) {
@@ -56,22 +65,24 @@ export function AiRoboAssistant() {
   const path = usePathname();
   const onBook = path.startsWith("/book"); // on /book phones the sticky proof bar needs clearance
   const hidden = path === "/admin" || path.startsWith("/admin/") || /^\/(invitation|wedding)-cards\/invite\//.test(path);
+  const [hop, setHop] = useState(0);
   const [open, setOpen] = useState(false), [hover, setHover] = useState(false), [thinking, setThinking] = useState(false);
-  const [teaser, setTeaser] = useState(false), [teaserText, setTeaserText] = useState("Stuck? Ask Robo! 🤖"), [input, setInput] = useState("");
+  const [teaser, setTeaser] = useState(false), [teaserText, setTeaserText] = useState(NUDGES[0]), [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const seq = useRef(1), listRef = useRef<HTMLDivElement>(null), inputRef = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lang = useRef<RoboLang>("en");
+  const { data: wallet } = useWallet(0, open); // live balance and prices, fetched only once the chat is opened
 
-  useEffect(() => { // dismissible teaser bubble, shown once per visit after a short pause
-    let gone = false; try { gone = sessionStorage.getItem("robo-teaser") === "1"; } catch { /* private mode */ }
-    if (gone) return;
-    setTeaserText(teaserFor(new Date().getHours())); // by the visitor's local time
-    const t = setTimeout(() => setTeaser(true), 2500), h = setTimeout(() => setTeaser(false), 14000);
-    return () => { clearTimeout(t); clearTimeout(h); };
+  useEffect(() => { // helpful English nudge, shown every ~45 s while the chat is closed (stops for the visit once dismissed)
+    let off = false, i = Math.floor(Math.random() * NUDGES.length), hide: ReturnType<typeof setTimeout>, next: ReturnType<typeof setTimeout>;
+    try { off = sessionStorage.getItem("robo-teaser") === "1"; } catch { /* private mode */ }
+    if (off) return;
+    const cycle = () => { setTeaserText(NUDGES[i++ % NUDGES.length]); setTeaser(true); hide = setTimeout(() => setTeaser(false), 9000); next = setTimeout(cycle, 45000); };
+    next = setTimeout(cycle, 4000);
+    return () => { clearTimeout(hide); clearTimeout(next); };
   }, []);
   const dismissTeaser = () => { setTeaser(false); try { sessionStorage.setItem("robo-teaser", "1"); } catch { /* ignore */ } };
 
-  useEffect(() => { if (open && msgs.length === 0) setMsgs([{ id: seq.current++, from: "bot", text: openingGreeting(new Date().getHours(), lang.current) }]); if (open) { dismissTeaser(); setTimeout(() => inputRef.current?.focus(), 60); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open && msgs.length === 0) setMsgs([{ id: seq.current++, from: "bot", text: GUIDE_GREETING(wallet ? formatPaise(wallet.balancePaise) : null) }]); if (open) { dismissTeaser(); setTimeout(() => inputRef.current?.focus(), 60); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [msgs, thinking]);
   useEffect(() => { if (!open) return; const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc); }, [open]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -97,11 +108,7 @@ export function AiRoboAssistant() {
     const play = async (kind: string) => {
       const c = ctl.current; if (c.calm || c.open || !wrapRef.current || !svgRef.current) return;
       c.token++; c.anim?.cancel(); const tok = c.token, hour = new Date().getHours();
-      if (kind === "banana" || kind === "tea") {
-        setPose(kind); setBubble(`${timeGreeting(hour, "en")} ${kind === "banana" ? "🍌 Banana break!" : "☕ Chai time!"}`);
-        if (!(await wait(3800, tok))) return; setBubble(null);
-        if (!(await wait(4600, tok))) return; setPose("home"); return;
-      }
+      if (kind === "banana" || kind === "tea") return; // no idle chatter: the monkey only moves, the helpful nudges come from the teaser
       const s0 = svgRef.current.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
       if (kind === "header") {
         const hdr = document.querySelector("header"); if (!hdr) return play("banana");
@@ -122,7 +129,7 @@ export function AiRoboAssistant() {
       if (!(await move([{ transform: t3(ex, dy) }, { transform: t3((ex) * 0.5, dy * 0.5 - 70), offset: 0.5 }, { transform: t3(0, 0) }], { duration: 1000, easing: "cubic-bezier(.3,.6,.4,1)" }, tok))) return;
       home();
     };
-    const order = ["banana", "header", "tea", "footer"];
+    const order = ["header", "footer"];
     let timer: ReturnType<typeof setTimeout>;
     const schedule = () => { timer = setTimeout(() => { if (!document.hidden && !ctl.current.calm && !ctl.current.open) void play(order[ctl.current.next++ % order.length]); schedule(); }, 18000 + Math.random() * 7000); };
     const onPlay = (e: Event) => void play(String((e as CustomEvent).detail)); // manual trigger (also used by tests)
@@ -134,7 +141,7 @@ export function AiRoboAssistant() {
   const ask = (q: string) => {
     const text = q.trim(); if (!text || thinking) return;
     setMsgs((m) => [...m, { id: seq.current++, from: "me", text }]); setInput(""); setThinking(true);
-    const r = answer(text, new Date(), msgs.length); lang.current = r.lang;
+    const r = guideAnswer(text, { signedIn: !!wallet, balancePaise: wallet?.balancePaise ?? null, imagePaise: wallet?.pricing.imagePaise ?? null, videoPaise: wallet?.pricing.videoPaise ?? null, unlockPaise: wallet?.pricing.defaultUnlockPaise ?? null });
     timer.current = setTimeout(() => { setThinking(false); setMsgs((m) => [...m, { id: seq.current++, from: "bot", text: r.text, human: r.human }]); }, 650);
   };
 
@@ -146,8 +153,8 @@ export function AiRoboAssistant() {
         <div role="dialog" aria-label="Chat with Robo" className={cn("robo-pop fixed z-[55] flex w-[min(23rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#131416]",
           onBook ? "right-3 bottom-[11.5rem] h-[min(32rem,calc(100dvh-13.5rem))] lg:right-5 lg:bottom-[6.75rem] lg:h-[min(32rem,calc(100dvh-9.5rem))]" : "right-3 bottom-[6.75rem] h-[min(32rem,calc(100dvh-9rem))] sm:right-5")}>
           <div className="flex items-center gap-2 bg-[#0A0B0D] px-3 py-2 text-white">
-            <span className="flex h-10 w-9 shrink-0 items-center justify-center overflow-hidden"><RoboMonkey mood={mood} size={30} /></span>
-            <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">Robo · AI Ad Manager Helper</p><p className="truncate text-[11px] text-slate-300">{thinking ? "Thinking… beep-boop" : "Online · English, മലയാളം, Manglish"}</p></div>
+            <span className="flex h-10 w-9 shrink-0 items-center justify-center overflow-hidden"><MonkeyImg size={36} /></span>
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">Robo Monkey · Help</p><p className="truncate text-[11px] text-slate-300">{thinking ? "Thinking…" : "Online · Wallet, Studio & Ads help"}</p></div>
             <a href={waLink()} target="_blank" rel="noopener noreferrer" data-robo-wa-header className="no-touch inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-[#25D366] px-2.5 text-xs font-extrabold text-[#06371a] hover:brightness-95"><MessageCircle className="h-4 w-4" aria-hidden="true" /> WhatsApp</a>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="no-touch inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10"><X className="h-5 w-5" aria-hidden="true" /></button>
           </div>
@@ -161,10 +168,10 @@ export function AiRoboAssistant() {
             {thinking && <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-slate-100 px-3 py-3 dark:bg-white/10" aria-label="Robo is typing" style={{ width: "fit-content" }}><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /></div>}
           </div>
           <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Quick questions">
-            {CHIPS.map((c) => <button key={c.label} type="button" onClick={() => ask(c.q)} disabled={thinking} className="no-touch min-h-11 shrink-0 rounded-full border border-slate-300 px-3 text-xs font-bold whitespace-nowrap text-slate-800 hover:border-[#D12014] hover:text-[#D12014] disabled:opacity-50 dark:border-slate-600 dark:text-slate-100">{c.label}</button>)}
+            {GUIDE_CHIPS.map((c) => <button key={c.label} type="button" onClick={() => ask(c.q)} disabled={thinking} className="no-touch min-h-11 shrink-0 rounded-full border border-slate-300 px-3 text-xs font-bold whitespace-nowrap text-slate-800 hover:border-[#D12014] hover:text-[#D12014] disabled:opacity-50 dark:border-slate-600 dark:text-slate-100">{c.label}</button>)}
           </div>
           <form onSubmit={(e) => { e.preventDefault(); ask(input); }} className="flex items-center gap-2 border-t border-slate-200 px-3 py-2 dark:border-slate-700">
-            <input ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} maxLength={200} aria-label="Ask Robo a question" placeholder="Ask in English, മലയാളം or Manglish…" className="h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+            <input ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} maxLength={200} aria-label="Ask Robo a question" placeholder="Ask about your wallet, Studio or ads…" className="h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
             <button type="submit" disabled={thinking || !input.trim()} aria-label="Send question" className="no-touch inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#D12014] text-white hover:bg-[#A91400] disabled:opacity-50"><Send className="h-4 w-4" aria-hidden="true" /></button>
           </form>
           <div className="space-y-1 border-t border-slate-200 px-3 py-2 dark:border-slate-700">
@@ -184,10 +191,10 @@ export function AiRoboAssistant() {
         {bubble && !open && (
           <div role="status" className="robo-pop pointer-events-none absolute top-1/2 right-[4.5rem] w-max max-w-[min(16rem,calc(100vw-7.5rem))] -translate-y-1/2 rounded-xl bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-lg ring-1 ring-slate-200 dark:bg-[#1A1B1E] dark:text-white dark:ring-slate-700">{bubble}</div>
         )}
-        <button type="button" onClick={() => { window.dispatchEvent(new Event("robo-stop")); setOpen((o) => !o); }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}
+        <button type="button" onClick={() => { window.dispatchEvent(new Event("robo-stop")); setHop((n) => n + 1); setOpen((o) => !o); }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}
           aria-label={open ? "Close Robo help chat" : "Open Robo help chat"} aria-expanded={open} data-robo-trigger
-          className="no-touch group pointer-events-auto flex h-[4.75rem] w-16 items-end justify-center bg-transparent drop-shadow-lg transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D12014]">
-          <span ref={svgRef} className={cn("block", (pose === "home" || pose === "banana" || pose === "tea") && "robo-bob")}><span className={cn("block", pose === "hang" && "robo-swing")}><RoboMonkey mood={mood} pose={pose} size={52} /></span></span>
+          className="no-touch group pointer-events-auto flex h-[5.25rem] w-16 items-end justify-center bg-transparent drop-shadow-lg transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D12014]">
+          <span ref={svgRef} className="block"><span className={cn("block", pose === "hang" && "robo-swing")}><MonkeyImg pose={pose} size={84} hop={hop} /></span></span>
         </button>
       </div>
     </>

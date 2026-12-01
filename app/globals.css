@@ -467,3 +467,14 @@ html.dark .proof-sheet .border-stone-800, html.dark .proof-sheet .border-slate-8
 .modal-backdrop { animation: modal-fade 0.2s ease-out both; }
 .modal-sheet { animation: modal-rise 0.32s var(--ease-spring, ease-out) both; }
 @media (prefers-reduced-motion: reduce) { .popup-progress { display: none; } .modal-backdrop, .modal-sheet { animation: none !important; } }
+
+/* New monkey mascot (components/ai-robo-assistant.tsx): float + tilt, hover wiggle, click hop. Transform only. */
+@keyframes monkey-float { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); } 50% { transform: translate3d(0, -6px, 0) rotate(2.5deg); } }
+@keyframes monkey-wiggle { 0%, 100% { transform: rotate(0) scale(1.06); } 20% { transform: rotate(-9deg) scale(1.08); } 40% { transform: rotate(8deg) scale(1.08); } 60% { transform: rotate(-6deg) scale(1.07); } 80% { transform: rotate(4deg) scale(1.06); } }
+@keyframes monkey-hop { 0% { transform: translate3d(0, 0, 0) scale(1, 1); } 25% { transform: translate3d(0, 0, 0) scale(1.12, 0.86); } 55% { transform: translate3d(0, -16px, 0) scale(0.94, 1.1); } 100% { transform: translate3d(0, 0, 0) scale(1, 1); } }
+.monkey-img { transform-origin: 50% 100%; filter: drop-shadow(0 4px 5px rgba(0,0,0,0.35)); }
+.monkey-img.robo-pose-home, .monkey-img.robo-pose-banana, .monkey-img.robo-pose-tea { animation: monkey-float 3.4s ease-in-out infinite; }
+.monkey-img.robo-pose-hang { transform-origin: 50% 0; }
+.monkey-img.monkey-hop { animation: monkey-hop 0.55s cubic-bezier(.3,.7,.4,1) 1 !important; }
+[data-robo-trigger]:hover .monkey-img:not(.monkey-hop) { animation: monkey-wiggle 0.7s ease-in-out 1; }
+@media (prefers-reduced-motion: reduce) { .monkey-img, .monkey-img.monkey-hop, [data-robo-trigger]:hover .monkey-img { animation: none !important; } }
