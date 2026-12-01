@@ -4,15 +4,17 @@ import { ArrowDown, ArrowUp, Check, CaseSensitive, Image as ImageIcon, LayoutTem
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { CardEditOverlay } from "./card-editor";
 import { SectionToolbar } from "./section-toolbar";
+import { OverlayHitLayer, useTextSprites } from "./overlay-layer";
+import { newTextBox, TextBoxEditor } from "./text-box-editor";
 import {
-  EVENT_TITLE, FONT_STACKS, FONT_STYLES, greetingText, newId,
+  EVENT_TITLE, type OverlayText, FONT_STACKS, FONT_STYLES, greetingText, newId,
   type BlockId, type BlockKey, type CardLayer, type ElementKind, type EventConfig, type FontStyle, type LayerShape, type TextId, type TextStyle, type WeddingDetails, type WeddingTemplate,
 } from "@/lib/wedding";
 import { elementAspect, layerImageToDataUrl, loadImage, photoToDataUrl, renderWeddingCard, type CardZone, type GroupBox, type LayerBox } from "@/lib/wedding-render";
 import { cn } from "@/lib/utils";
 
 const CARD_W = 1080;
-type Sel = { kind: "zone"; id: CardZone["id"] } | { kind: "layer"; id: string } | null;
+type Sel = { kind: "zone"; id: CardZone["id"] } | { kind: "layer"; id: string } | { kind: "box"; id: string } | null;
 type Tool = "text" | "images" | "elements" | "templates" | "fonts";
 const TOOLS: { id: Tool; label: string; icon: typeof Type }[] = [
   { id: "text", label: "Text", icon: Type }, { id: "images", label: "Images", icon: ImageIcon }, { id: "elements", label: "Elements", icon: Shapes },
@@ -55,7 +57,7 @@ function LayerOverlay({ layers, boxes, selectedId, onSelect, onChange, onDelete 
   const pctAt = (e: React.PointerEvent) => { const r = frame.current!.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100, rect: r }; };
   const label = (l: CardLayer) => (l.type === "text" ? `Text box: ${l.text.slice(0, 24)}` : l.type === "image" ? "Image" : `Element: ${l.kind}`);
   return (
-    <div ref={frame} className="pointer-events-none absolute inset-0">
+    <div ref={frame} className="pointer-events-none absolute inset-0 z-[6]">
       {layers.map((l) => {
         const b = boxes.find((x) => x.id === l.id);
         if (!b) return null;
@@ -166,6 +168,12 @@ export function StudioFullscreen(p: {
   const upd = (id: string, patch: Partial<CardLayer>) => setD((cur) => ({ ...cur, layers: (cur.layers ?? []).map((l) => (l.id === id ? ({ ...l, ...patch } as CardLayer) : l)) }));
   const add = (l: CardLayer) => { setD((cur) => ({ ...cur, layers: [...(cur.layers ?? []), l] })); setSel({ kind: "layer", id: l.id }); };
   const del = (id: string) => { setD((cur) => ({ ...cur, layers: (cur.layers ?? []).filter((l) => l.id !== id) })); setSel(null); };
+  // "+ Add Text Box" boxes made in the normal preview (overlayTexts) are drawn into the card image, so they need hit-boxes, a list entry and delete here too.
+  const obox = d.overlayTexts ?? [];
+  const osprites = useTextSprites(obox, d.fontStyle ?? "default", previewGuest.name);
+  const patchBox = (id: string, patch: Partial<OverlayText>) => setD((cur) => ({ ...cur, overlayTexts: (cur.overlayTexts ?? []).map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
+  const addBox = () => { const b = newTextBox(obox.length); setD((cur) => ({ ...cur, overlayTexts: [...(cur.overlayTexts ?? []), b] })); setSel({ kind: "box", id: b.id }); };
+  const delBox = (id: string) => { setD((cur) => ({ ...cur, overlayTexts: (cur.overlayTexts ?? []).filter((b) => b.id !== id) })); setSel(null); };
   const reorder = (id: string, dir: 1 | -1) => setD((cur) => { const a = [...(cur.layers ?? [])], i = a.findIndex((l) => l.id === id), j = i + dir; if (i < 0 || j < 0 || j >= a.length) return cur; [a[i], a[j]] = [a[j], a[i]]; return { ...cur, layers: a }; });
   const addText = () => add({ id: newId(), type: "text", x: 50, y: 50, w: 60, text: "Your text", size: 64, font: "", color: tpl.pal.ink, align: "center", ls: 0, lh: 1.25, opacity: 1, bold: true, italic: false });
   const addElement = (kind: ElementKind, w: number) => add({ id: newId(), type: "element", x: 50, y: 50, w, kind, color: tpl.pal.accent, opacity: 1 });
@@ -191,7 +199,7 @@ export function StudioFullscreen(p: {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "z" && !inField(e.target)) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod && e.key.toLowerCase() === "y" && !inField(e.target)) { e.preventDefault(); redo(); return; }
-      if ((e.key === "Delete" || e.key === "Backspace") && selRef.current?.kind === "layer" && !inField(e.target)) { e.preventDefault(); del(selRef.current.id); }
+      if ((e.key === "Delete" || e.key === "Backspace") && !inField(e.target) && (selRef.current?.kind === "layer" || selRef.current?.kind === "box")) { e.preventDefault(); if (selRef.current.kind === "layer") del(selRef.current.id); else delBox(selRef.current.id); }
     };
     document.addEventListener("keydown", key);
     const overflow = document.body.style.overflow; document.body.style.overflow = "hidden";
@@ -306,8 +314,16 @@ export function StudioFullscreen(p: {
             <div className="space-y-3">
               <button type="button" onClick={addText} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#D12014] px-3 py-2 text-sm font-bold text-white hover:bg-[#A91400]"><Plus className="h-4 w-4" aria-hidden="true" /> Add Text Box</button>
               {layers.some((l) => l.type === "text") && (
-                <div><p className="mb-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase">Your text boxes</p>
-                  <ul className="space-y-1">{layers.filter((l) => l.type === "text").map((l) => <li key={l.id}><button type="button" onClick={() => setSel({ kind: "layer", id: l.id })} className={cn("w-full truncate rounded-md border px-2.5 py-1.5 text-left text-xs", sel?.kind === "layer" && sel.id === l.id ? "border-[#D12014] bg-[#D12014]/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>{layerName(l)}</button></li>)}</ul></div>
+                <div><p className="mb-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase">Custom Text Layers</p>
+                  <ul className="space-y-1">{layers.filter((l) => l.type === "text").map((l) => <li key={l.id} className="flex gap-1"><button type="button" onClick={() => setSel({ kind: "layer", id: l.id })} className={cn("min-w-0 flex-1 truncate rounded-md border px-2.5 py-1.5 text-left text-xs", sel?.kind === "layer" && sel.id === l.id ? "border-[#D12014] bg-[#D12014]/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>{layerName(l)}</button><button type="button" onClick={() => del(l.id)} aria-label={`Delete ${layerName(l)}`} className="rounded-md border border-red-300 px-2 text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button></li>)}</ul></div>
+              )}
+              {obox.length > 0 && (
+                <div><p className="mb-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase">Custom Text Layers</p>
+                  <ul className="space-y-1">{obox.map((b, i) => { const on = sel?.kind === "box" && sel.id === b.id; return (
+                    <li key={b.id} className="flex gap-1">
+                      <button type="button" onClick={() => setSel({ kind: "box", id: b.id })} aria-label={`Select ${b.text || `text box ${i + 1}`}`} className={cn("min-w-0 flex-1 truncate rounded-md border px-2.5 py-1.5 text-left text-xs", on ? "border-[#D12014] bg-[#D12014]/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>{b.text.slice(0, 28) || `Text box ${i + 1}`}</button>
+                      <button type="button" onClick={() => delBox(b.id)} aria-label={`Delete ${b.text || `text box ${i + 1}`}`} className="rounded-md border border-red-300 px-2 text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                    </li>); })}</ul></div>
               )}
               <div><p className="mb-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase">Card text</p>
                 <ul className="space-y-1">{BUILTIN.map((b) => (
@@ -380,6 +396,7 @@ export function StudioFullscreen(p: {
                   onPickPhoto={(i) => { photoIdx.current = i; photoRef.current?.click(); }} onRemovePhoto={removePhoto} onMoveBadge={p.moveBadge} onMoveBlock={p.moveBlock} onScaleText={p.scaleText} onEditText={() => requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-section-toolbar] textarea, [data-section-toolbar] input:not([type=range]):not([type=color]):not([type=date])")?.focus())}
                 />
                 <LayerOverlay layers={layers} boxes={boxes} selectedId={sel?.kind === "layer" ? sel.id : null} onSelect={(id) => setSel({ kind: "layer", id })} onChange={upd} onDelete={del} />
+                {obox.length > 0 && <OverlayHitLayer selectedId={sel?.kind === "box" ? sel.id : null} onSelect={(id) => setSel({ kind: "box", id })} onMove={(id, x, y) => patchBox(id, { x, y })} items={obox.flatMap((b, i) => (osprites[b.id] ? [{ id: b.id, x: b.x, y: b.y, w: (osprites[b.id].w1080 / 1080) * 100, h: (osprites[b.id].h1080 / 1500) * 100, label: `Text box ${i + 1}` }] : []))} />}
               </>
             )}
           </div>
@@ -392,6 +409,11 @@ export function StudioFullscreen(p: {
               zone={sel.id} zones={zones} groups={groups} details={d} cfg={cfg} onChange={set} onStyle={p.styleText}
               onMoveBadge={p.moveBadge} onMoveBlock={p.moveBlock} onScale={p.scaleText} onMaster={p.setMaster} onFont={p.fontForBlock} onAllFont={p.fontForAll} onDone={() => setSel(null)}
             />
+          ) : sel?.kind === "box" && obox.some((b) => b.id === sel.id) ? (
+            <div className="space-y-3">
+              <TextBoxEditor boxes={obox} selectedId={sel.id} onSelect={(id) => setSel(id ? { kind: "box", id } : null)} onAdd={addBox} onChange={patchBox} onDelete={delBox} isVideo={false} videoDuration={0} onReplay={() => {}} />
+              <button type="button" onClick={() => delBox(sel.id)} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-300 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-4 w-4" aria-hidden="true" /> Delete layer</button>
+            </div>
           ) : selLayer ? layerPanel(selLayer) : (
             <div className="space-y-3 text-sm">
               <p className="font-bold">Nothing selected</p>
