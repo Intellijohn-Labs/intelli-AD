@@ -76,6 +76,7 @@ export function CoinUnlockAnimation({ run, label, sound = true }: { run: number;
       </motion.div>
 
       {/* -₹29 pill */}
+      <motion.div className="absolute rounded-full border border-[#FFE08A] px-5 py-2 text-lg font-extrabold text-[#3B2A00] shadow-[0_8px_30px_rgba(255,190,40,0.55)]" style={{ background: "linear-gradient(135deg,#FFF3C4,#F2B632 60%,#C98F0A)", marginTop: -120 }} initial={{ opacity: 0, y: 10, scale: 0.7 }} animate={{ opacity: [0, 1, 1, 0], y: [10, -4, -8, -34], scale: [0.7, 1.1, 1, 1] }} transition={{ duration: 2.2, times: [0, 0.18, 0.7, 1], ease: "easeOut" }}>🔓 Unlocked!</motion.div>
       {label && (
         <motion.div className="absolute rounded-full border border-[#FFE08A] px-4 py-1.5 text-base font-extrabold text-[#3B2A00] shadow-lg" style={{ background: "linear-gradient(135deg,#FFE9A8,#F2B632)" }} initial={{ opacity: 0, y: 40, scale: 0.8 }} animate={{ opacity: [0, 1, 1, 0], y: [40, 62, 50, 6], scale: [0.8, 1.05, 1, 1] }} transition={{ duration: 2.2, times: [0, 0.2, 0.65, 1], ease: "easeOut" }}>{label}</motion.div>
       )}

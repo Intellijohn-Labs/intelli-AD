@@ -17,6 +17,7 @@ import { blockOfZone, loadImage, photoToDataUrl, renderGreetingSprite, renderOve
 import { clock, COOLDOWN_WINDOW_MS, cooldownUntil, REPLIED_CONFIRM } from "@/lib/invitation-cooldown";
 import type { PublicTemplate } from "@/lib/custom-templates";
 import { OverlayHitLayer, useTextSprites } from "./overlay-layer";
+import { UnlockModal } from "./unlock-modal";
 import { CoinUnlockAnimation } from "@/components/ui/coin-unlock-animation";
 import { LogoControls, newTextBox, TextBoxEditor } from "./text-box-editor";
 import { useWallet } from "@/components/wallet/use-wallet";
@@ -531,6 +532,7 @@ export function WeddingStudio() {
   const [genSummary, setGenSummary] = useState("");
   const [autoRun, setAutoRun] = useState(false);
   const genAbort = useRef(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
   const [coinRun, setCoinRun] = useState(0); // bumps on a successful premium unlock (gold coins)
   const [coinLabel, setCoinLabel] = useState("");
   const [celebrate, setCelebrate] = useState(0); // bumps when a whole batch finishes generating or sending (confetti)
@@ -636,13 +638,16 @@ export function WeddingStudio() {
       if (await popup.confirm({ title: "Add money to unlock", message: `${lockedInfo.name} costs ${formatPaise(lockedInfo.price)} and your wallet has ${formatPaise(wallet.balancePaise)}. Add money, then come back to unlock it.`, confirmLabel: "Add money", cancelLabel: "Not now", tone: "wallet" })) router.push("/wallet");
       return;
     }
-    if (!(await popup.confirm({ title: `Unlock ${lockedInfo.name}?`, message: `${formatPaise(lockedInfo.price)} will be taken from your wallet${wallet ? ` (balance ${formatPaise(wallet.balancePaise)} → ${formatPaise(Math.max(0, wallet.balancePaise - lockedInfo.price))})` : ""}. It stays unlocked for your account.`, confirmLabel: `Unlock for ${formatPaise(lockedInfo.price)}`, tone: "wallet" }))) return;
+    setUnlockOpen(true);
+  };
+  const confirmUnlock = async () => {
+    if (!lockedInfo || unlocking) return;
     setUnlocking(true);
     try {
       const res = await fetch("/api/wallet/unlock-template", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ templateId: lockedInfo.id }) });
       const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
       if (!res.ok) { toast.error(j.code === "insufficient-funds" ? "Your wallet balance is too low to unlock this." : j.error ?? "Couldn't unlock the template."); return; }
-      setCoinLabel(`-${formatPaise(lockedInfo.price)}`); setCoinRun((c) => c + 1); toast("Template unlocked! Ready to generate & send."); notifyWalletChanged();
+      setUnlockOpen(false); setCoinLabel(`-${formatPaise(lockedInfo.price)}`); setCoinRun((c) => c + 1); toast("Template unlocked! Ready to generate & send."); notifyWalletChanged();
     } catch { toast("Couldn't reach the server."); } finally { setUnlocking(false); }
   };
   const needUnlock = () => { if (!lockedInfo) return false; toast(`${lockedInfo.name} is a premium template. Unlock it (${formatPaise(lockedInfo.price)}) before generating or sending.`); return true; };
@@ -731,6 +736,7 @@ export function WeddingStudio() {
     <div className="touch-comfort mx-auto w-full max-w-[94rem] px-4 py-8 sm:px-6 sm:py-10 lg:px-8" style={{ "--step-dir": stepDir } as React.CSSProperties}>
       <ConfettiBurst trigger={celebrate} />
       <CoinUnlockAnimation run={coinRun} label={coinLabel} />
+      {unlockOpen && lockedInfo && <UnlockModal name={lockedInfo.name} thumb={thumbs[lockedInfo.id]} pricePaise={lockedInfo.price} balancePaise={wallet?.balancePaise ?? null} busy={unlocking} onConfirm={() => void confirmUnlock()} onClose={() => { if (!unlocking) setUnlockOpen(false); }} />}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <div role="tablist" aria-label="Card type" className="inline-flex rounded-full border border-slate-300 bg-white p-1 dark:border-slate-600 dark:bg-[#131416]">
           {([["invitation", "Invitation Cards"], ["greeting", "Greeting Cards"]] as const).map(([m, label]) => (
