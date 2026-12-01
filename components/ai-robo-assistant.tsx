@@ -63,11 +63,23 @@ export function AiRoboAssistant() {
   useEffect(() => { if (!open) return; const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc); }, [open]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  const ask = (q: string) => {
+  // Mirror the user's language and script: instant built-in answers for common questions, the model (/api/assistant) for everything else, and the
+  // built-in knowledge base again if the model is unavailable.
+  const ask = async (q: string) => {
     const text = q.trim(); if (!text || thinking) return;
+    const history = msgs.slice(-6).map((m) => ({ from: m.from, text: m.text.slice(0, 600) }));
     setMsgs((m) => [...m, { id: seq.current++, from: "me", text }]); setInput(""); setThinking(true);
-    const r = guideAnswer(text, { signedIn: !!wallet, balancePaise: wallet?.balancePaise ?? null, imagePaise: wallet?.pricing.imagePaise ?? null, videoPaise: wallet?.pricing.videoPaise ?? null, unlockPaise: wallet?.pricing.defaultUnlockPaise ?? null });
-    timer.current = setTimeout(() => { setThinking(false); setMsgs((m) => [...m, { id: seq.current++, from: "bot", text: r.text, human: r.human }]); }, 650);
+    const ctx = { signedIn: !!wallet, balancePaise: wallet?.balancePaise ?? null, imagePaise: wallet?.pricing.imagePaise ?? null, videoPaise: wallet?.pricing.videoPaise ?? null, unlockPaise: wallet?.pricing.defaultUnlockPaise ?? null };
+    const local = guideAnswer(text, ctx);
+    let reply = local.text, human = local.human;
+    if (!(local.confident && local.localized)) {
+      try {
+        const res = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, history, prices: { imagePaise: ctx.imagePaise, videoPaise: ctx.videoPaise, unlockPaise: ctx.unlockPaise } }), signal: AbortSignal.timeout(14000) });
+        const j = (await res.json().catch(() => ({}))) as { reply?: string };
+        if (res.ok && j.reply) { reply = j.reply; human = false; }
+      } catch { /* offline or slow: the built-in reply stands */ }
+    }
+    setThinking(false); setMsgs((m) => [...m, { id: seq.current++, from: "bot", text: reply, human }]);
   };
 
   if (hidden) return null;
