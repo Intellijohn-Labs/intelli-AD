@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle, Send, X } from "lucide-react";
+import { MessageCircle, RotateCcw, Send, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { COMPANY } from "@/lib/company";
@@ -23,6 +23,29 @@ export function AiRoboAssistant() {
   const [teaser, setTeaser] = useState(false), [teaserText, setTeaserText] = useState(NUDGES[0]), [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const seq = useRef(1), listRef = useRef<HTMLDivElement>(null), inputRef = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // ── Drag to reposition: default is the bottom-right corner; a press that moves more than 5 px drags the robot (clamped inside the viewport), anything less is a click. ──
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null), [dragging, setDragging] = useState(false), [vp, setVp] = useState({ w: 1280, h: 800 });
+  const btnRef = useRef<HTMLButtonElement>(null), drag = useRef<{ px: number; py: number; ox: number; oy: number; moved: boolean } | null>(null), last = useRef<{ x: number; y: number } | null>(null), suppress = useRef(false);
+  const boxSize = () => { const r = btnRef.current?.getBoundingClientRect(); return { w: r?.width || 86, h: r?.height || 112 }; };
+  const clampPos = (x: number, y: number) => { const { w, h } = boxSize(); return { x: Math.round(Math.min(Math.max(8, x), Math.max(8, window.innerWidth - w - 8))), y: Math.round(Math.min(Math.max(8, y), Math.max(8, window.innerHeight - h - 8))) }; };
+  useEffect(() => {
+    const sync = () => { setVp({ w: window.innerWidth, h: window.innerHeight }); setPos((p) => (p ? clampPos(p.x, p.y) : p)); };
+    sync();
+    try { const raw = sessionStorage.getItem("robo-pos"); if (raw) { const q = JSON.parse(raw) as { x: number; y: number }; if (Number.isFinite(q.x) && Number.isFinite(q.y)) setPos(clampPos(q.x, q.y)); } } catch { /* private mode */ }
+    window.addEventListener("resize", sync); return () => window.removeEventListener("resize", sync);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const resetPos = () => { setPos(null); try { sessionStorage.removeItem("robo-pos"); } catch { /* ignore */ } };
+  const onDown = (e: React.PointerEvent<HTMLButtonElement>) => { if (e.button !== 0) return; const r = e.currentTarget.getBoundingClientRect(); drag.current = { px: e.clientX, py: e.clientY, ox: r.left, oy: r.top, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); };
+  const onMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current; if (!d) return;
+    if (!d.moved && Math.hypot(e.clientX - d.px, e.clientY - d.py) <= 5) return;
+    if (!d.moved) { d.moved = true; setDragging(true); setTeaser(false); }
+    const p = clampPos(d.ox + e.clientX - d.px, d.oy + e.clientY - d.py); last.current = p; setPos(p);
+  };
+  const onUp = () => {
+    const d = drag.current; drag.current = null;
+    if (d?.moved) { suppress.current = true; setTimeout(() => { suppress.current = false; }, 0); setDragging(false); try { if (last.current) sessionStorage.setItem("robo-pos", JSON.stringify(last.current)); } catch { /* ignore */ } }
+  };
   const { data: wallet } = useWallet(0, open); // live balance and prices, fetched only once the chat is opened
 
   useEffect(() => { // helpful English nudge, shown every ~45 s while the chat is closed (stops for the visit once dismissed)
@@ -51,15 +74,24 @@ export function AiRoboAssistant() {
   const mood: BotMood = thinking ? "thinking" : hover || open ? "happy" : "idle";
   const waving = hover || clickWave || (teaser && !open);
   const talking = open || thinking || (teaser && !open);
+  // Where the chat and the speech bubble go when the robot has been moved: beside / above / below it, flipping to whichever side has room.
+  const place = pos && open ? (() => {
+    const { w, h } = boxSize(), cw = Math.min(368, vp.w - 24), left = Math.min(Math.max(pos.x + w - cw, 12), Math.max(12, vp.w - cw - 12));
+    const above = pos.y - 22, below = vp.h - (pos.y + h) - 22, want = Math.min(512, vp.h - 24), up = above >= want || above >= below;
+    const ch = Math.max(220, Math.min(want, up ? above : below)), top = Math.max(12, Math.min(up ? pos.y - 10 - ch : pos.y + h + 10, vp.h - ch - 12));
+    return { left, top, width: cw, height: ch } as React.CSSProperties;
+  })() : null;
+  const bubbleLeft = !pos || pos.x > vp.w - pos.x - boxSize().w;
   return (
     <>
       {open && (
-        <div role="dialog" aria-label="Chat with Robo" className={cn("robo-pop fixed z-[55] flex w-[min(23rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#131416]",
-          onBook ? "right-3 bottom-[11.5rem] h-[min(32rem,calc(100dvh-13.5rem))] lg:right-5 lg:bottom-[6.75rem] lg:h-[min(32rem,calc(100dvh-9.5rem))]" : "right-3 bottom-[6.75rem] h-[min(32rem,calc(100dvh-9rem))] sm:right-5")}>
+        <div role="dialog" aria-label="Chat with Robo" className={cn("robo-pop fixed z-[55] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#131416]",
+          place ? "" : cn("w-[min(23rem,calc(100vw-1.5rem))]", onBook ? "right-3 bottom-[14rem] h-[min(32rem,calc(100dvh-16rem))] lg:right-5 lg:bottom-[8.75rem] lg:h-[min(32rem,calc(100dvh-11.5rem))]" : "right-3 bottom-[8.75rem] h-[min(32rem,calc(100dvh-11.5rem))] sm:right-5"))} style={place ?? undefined}>
           <div className="flex items-center gap-2 bg-[#0A0B0D] px-3 py-2 text-white">
-            <span className="flex h-10 w-9 shrink-0 items-center justify-center overflow-hidden"><RoboBot mood="happy" talk={thinking} size={28} shadow={false} /></span>
+            <span className="flex h-10 w-9 shrink-0 items-center justify-center overflow-hidden"><RoboBot mood="happy" talk={thinking} size={28} shadow={false} className="rb-pearl" /></span>
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">Robo Assistant</p><p className="truncate text-[11px] text-slate-300">{thinking ? "Thinking…" : "Online · Here to help"}</p></div>
             <a href={waLink()} target="_blank" rel="noopener noreferrer" data-robo-wa-header className="no-touch inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-[#25D366] px-2.5 text-xs font-extrabold text-[#06371a] hover:brightness-95"><MessageCircle className="h-4 w-4" aria-hidden="true" /> WhatsApp</a>
+            {pos && <button type="button" onClick={resetPos} aria-label="Move Robo back to the bottom-right corner" title="Reset position" className="no-touch inline-flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10"><RotateCcw className="h-4 w-4" aria-hidden="true" /></button>}
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="no-touch inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10"><X className="h-5 w-5" aria-hidden="true" /></button>
           </div>
           <div ref={listRef} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-3 text-sm">
@@ -84,18 +116,20 @@ export function AiRoboAssistant() {
           </div>
         </div>
       )}
-      <div className={cn("pointer-events-none fixed z-40", onBook ? "right-4 bottom-24 lg:right-5 lg:bottom-5" : "right-5 bottom-5")}>
-        {teaser && !open && (
-          <div role="status" className="robo-pop pointer-events-auto absolute top-1/2 right-[4.5rem] w-max max-w-[min(16rem,calc(100vw-7.5rem))] -translate-y-1/2 rounded-xl bg-white px-3 py-2 pr-8 text-sm font-semibold text-slate-900 shadow-lg ring-1 ring-slate-200 dark:bg-[#1A1B1E] dark:text-white dark:ring-slate-700">
+      <div className={cn("pointer-events-none fixed z-40", !pos && (onBook ? "right-4 bottom-24 lg:right-5 lg:bottom-5" : "right-5 bottom-5"))} style={pos ? { left: pos.x, top: pos.y } : undefined}>
+        {teaser && !open && !dragging && (
+          <div role="status" className={cn(bubbleLeft ? "right-[calc(100%+0.75rem)]" : "left-[calc(100%+0.75rem)]", "robo-pop pointer-events-auto absolute top-1/2 w-max max-w-[min(16rem,calc(100vw-7.5rem))] -translate-y-1/2 rounded-xl bg-white px-3 py-2 pr-8 text-sm font-semibold text-slate-900 shadow-lg ring-1 ring-slate-200 dark:bg-[#1A1B1E] dark:text-white dark:ring-slate-700")}>
             {teaserText}
             <button type="button" onClick={dismissTeaser} aria-label="Dismiss" className="no-touch absolute top-0 right-0 inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:text-slate-900"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
-            <span aria-hidden="true" className="absolute top-1/2 -right-1 h-2.5 w-2.5 -translate-y-1/2 rotate-45 bg-white ring-1 ring-slate-200 dark:bg-[#1A1B1E] dark:ring-slate-700" style={{ clipPath: "polygon(100% 0, 100% 100%, 0 0)" }} />
+            <span aria-hidden="true" className={cn("absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 bg-white ring-1 ring-slate-200 dark:bg-[#1A1B1E] dark:ring-slate-700", bubbleLeft ? "-right-1 rotate-45" : "-left-1 rotate-[225deg]")} style={{ clipPath: "polygon(100% 0, 100% 100%, 0 0)" }} />
           </div>
         )}
-        <button type="button" onClick={() => { setClickWave(true); setTimeout(() => setClickWave(false), 1800); setOpen((o) => !o); }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}
-          aria-label={open ? "Close Robo help chat" : "Open Robo help chat"} aria-expanded={open} data-robo-trigger
-          className="no-touch group pointer-events-auto flex h-[5.25rem] w-16 items-end justify-center bg-transparent drop-shadow-lg transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D12014]">
-          <RoboBot mood={mood} wave={waving} talk={talking} size={62} />
+        <button ref={btnRef} type="button" onClick={() => { if (suppress.current) return; setClickWave(true); setTimeout(() => setClickWave(false), 1800); setOpen((o) => !o); }} onDoubleClick={resetPos}
+          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+          onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}
+          aria-label={open ? "Close Robo help chat" : "Open Robo help chat. Drag to move, double-click to reset."} aria-expanded={open} data-robo-trigger title="Drag to move · double-click to reset"
+          className={cn("no-touch group pointer-events-auto flex h-[99px] w-[76px] touch-none items-end justify-center bg-transparent transition-transform duration-150 select-none focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D12014] sm:h-[112px] sm:w-[86px]", dragging ? "scale-105 cursor-grabbing" : "cursor-grab hover:scale-105 active:scale-95")}>
+          <RoboBot mood={mood} wave={waving || dragging} talk={talking} size={86} className="pointer-events-none h-full w-full" />
         </button>
       </div>
     </>

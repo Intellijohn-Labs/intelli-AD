@@ -469,7 +469,14 @@ html.dark .proof-sheet .border-stone-800, html.dark .proof-sheet .border-slate-8
 @media (prefers-reduced-motion: reduce) { .popup-progress { display: none; } .modal-backdrop, .modal-sheet { animation: none !important; } }
 
 /* Robo Assistant (components/robo-bot.tsx): transform / opacity only, 60fps. */
-.rb { --rb-eye: #4FD8FF; overflow: visible; }
+.rb { --rb-eye: #4FD8FF; overflow: visible;
+  /* Light pages: sleek obsidian shell with metallic rim light */
+  --rb-p0: #3A4152; --rb-p1: #262B38; --rb-p2: #14171F; --rb-m0: #4A5163; --rb-m1: #9AA3B5; --rb-m2: #3A4152; --rb-m3: #20242E; --rb-h0: #3A4152; --rb-h1: #14171F;
+  --rb-edge: #7C869B; --rb-edge2: #5B6478; --rb-visor-edge: rgba(79,216,255,0.6); --rb-hl: 0.3; filter: drop-shadow(0 3px 4px rgba(0,0,0,0.28)); }
+.dark .rb, .rb.rb-pearl { /* Dark pages: glossy pearl-white and silver with a soft aura */
+  --rb-p0: #FFFFFF; --rb-p1: #EEF1F7; --rb-p2: #B9C1D0; --rb-m0: #8E97A8; --rb-m1: #E3E7EE; --rb-m2: #A5AEBE; --rb-m3: #6F788A; --rb-h0: #FFFFFF; --rb-h1: #C4CBD8;
+  --rb-edge: #8892A6; --rb-edge2: #6F788A; --rb-visor-edge: #3A4152; --rb-hl: 0.7; filter: drop-shadow(0 0 7px rgba(79,216,255,0.35)); }
+.rb-hl { opacity: var(--rb-hl); }
 .rb[data-mood="happy"] { --rb-eye: #FFB84D; }
 .rb[data-mood="thinking"] { --rb-eye: #FFB84D; }
 .rb * { transform-box: fill-box; }
