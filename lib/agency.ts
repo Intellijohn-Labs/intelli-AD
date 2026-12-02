@@ -5,6 +5,7 @@ import type { AuthUser } from "./auth";
 import { createClient } from "./supabase/client";
 import { newBookingRef, type BookingRow } from "./supabase/bookings";
 import { GST_RATE } from "./pricing";
+import { notifyWalletChanged } from "./wallet-shared";
 
 export type ExpressKind = "classified-text" | "obituary" | "tender";
 
@@ -15,7 +16,8 @@ export const PARTNER_TYPES = [
 ] as const;
 export type PartnerType = (typeof PARTNER_TYPES)[number]["id"];
 
-export const OPENING_WALLET = 25000; // demo opening balance; there is no payment backend yet
+/** Legacy: opening balance of the demo sign-in only (agency-form). Real bookings use the real wallet. */
+export const OPENING_WALLET = 25000;
 
 export interface AgencyBooking {
   id: string;
@@ -48,36 +50,22 @@ export interface AgencyBooking {
   colorMode?: string;
 }
 
-interface Stored {
-  balance: number;
-  bookings: AgencyBooking[];
-}
-
 const key = (u: AuthUser) => `intelliad.agency.v1.${u.akshaya_code ?? u.identifier}`;
 /** The verification ID printed on customer receipts is the booking reference itself (INT-2026-XXXXXX): one format everywhere. */
 export const newVerificationId = (bookingRef: string) => bookingRef;
 export const newBookingId = newBookingRef; // INT-2026-123456, shared with customer bookings
 
+export type BookResult = { ok: true; booking: AgencyBooking } | { ok: false; error: string };
+
 /**
- * Partner wallet and booking ledger, kept in localStorage per centre. Demo only: a real
- * deployment keeps this server-side, since browser storage can be edited by the user.
+ * Partner bookings, read from the database (/api/agency/bookings). Express bookings are saved as pending_payment and then paid from the partner's REAL
+ * wallet through /api/wallet/pay, which computes the agency offer on the server from the admin-configured percentage (custom or default). Nothing about
+ * money lives in the browser any more.
  */
 export function useAgencyLedger(user: AuthUser | null) {
-  const [data, setData] = useState<Stored | null>(null);
+  const [bookings, setBookings] = useState<AgencyBooking[] | null>(null);
   const [sync, setSync] = useState<SyncState>({ status: "checking" });
 
-  useEffect(() => {
-    if (!user?.is_agency) return;
-    let next: Stored = { balance: user.wallet_balance ?? OPENING_WALLET, bookings: [] };
-    try {
-      const raw = localStorage.getItem(key(user));
-      if (raw) next = JSON.parse(raw);
-    } catch { /* storage unavailable */ }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setData(next);
-  }, [user]);
-
-  // Bookings live in the database: load them (merged over anything only saved on this device).
   useEffect(() => {
     if (!user?.is_agency) return;
     let cancelled = false;
@@ -92,40 +80,28 @@ export function useAgencyLedger(user: AuthUser | null) {
       .catch(() => ({ status: "error" as const, note: "Could not reach the server." }))
       .then((res) => {
         if (cancelled) return;
-        if (res.status === "ok") {
-          setData((d) => {
-            if (!d) return d;
-            const ids = new Set(res.rows.map((b) => b.id));
-            const localOnly = d.bookings.filter((b) => !ids.has(b.id));
-            return { ...d, bookings: [...res.rows, ...localOnly].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
-          });
-          setSync({ status: "ok" });
-        } else setSync({ status: res.status, note: res.note });
+        if (res.status === "ok") { setBookings((d) => { const ids = new Set(res.rows.map((b) => b.id)); return [...res.rows, ...(d ?? []).filter((b) => !ids.has(b.id))].sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }); setSync({ status: "ok" }); }
+        else { setBookings((d) => d ?? []); setSync({ status: res.status, note: res.note }); }
       });
     return () => { cancelled = true; };
   }, [user]);
 
-  const commit = useCallback((next: Stored) => {
-    setData(next);
-    if (!user) return;
-    try { localStorage.setItem(key(user), JSON.stringify(next)); } catch { /* ignore */ }
+  /** Saves the booking (pending_payment), then pays it from the real wallet; the server applies the agency offer. Nothing is charged unless both steps succeed. */
+  const book = useCallback(async (b: AgencyBooking): Promise<BookResult> => {
+    if (!user) return { ok: false, error: "Please sign in again." };
+    const saved = await saveAgencyBooking(user, b);
+    if (!saved.ok) return { ok: false, error: saved.skipped ? "The database isn't configured, so this booking can't be saved." : `We couldn't save the booking (${saved.error}). Nothing was charged.` };
+    const r = await fetch("/api/wallet/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingRef: b.id }) }).catch(() => null);
+    const j = (await r?.json().catch(() => ({}))) as { error?: string; discount?: number; gross?: number; net?: number } | undefined;
+    if (!r || !r.ok) return { ok: false, error: `${j?.error ?? "We couldn't take the payment from your wallet."} Nothing was charged. The booking ${b.id} is saved as Payment Pending: add money to your wallet, then pay it from Track Booking.` };
+    notifyWalletChanged();
+    const done: AgencyBooking = { ...b, total: Number(j?.gross ?? b.total), commission: Number(j?.discount ?? 0) };
+    setBookings((d) => [done, ...(d ?? [])]);
+    return { ok: true, booking: done };
   }, [user]);
 
-  /** Debits the booking total and credits the partner commission straight back. Returns false if funds are short. */
-  const book = useCallback((b: AgencyBooking) => {
-    if (!data || data.balance < b.total) return false;
-    commit({ balance: Math.round((data.balance - b.total + b.commission) * 100) / 100, bookings: [b, ...data.bookings] });
-    if (user) void saveAgencyBooking(user, b).then((r) => { if (!r.ok && !r.skipped) setSync({ status: "error", note: `Booking ${b.id} was not saved online: ${r.error}` }); });
-    return true;
-  }, [data, commit, user]);
-
-  const topUp = useCallback((amount: number) => {
-    if (!data || !(amount > 0)) return;
-    commit({ ...data, balance: Math.round((data.balance + amount) * 100) / 100 });
-  }, [data, commit]);
-
   const stats = useMemo(() => {
-    const list = data?.bookings ?? [];
+    const list = bookings ?? [];
     const now = new Date();
     const month = list.filter((b) => { const d = new Date(b.createdAt); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
     const sum = (a: AgencyBooking[], f: (b: AgencyBooking) => number) => Math.round(a.reduce((x, b) => x + f(b), 0) * 100) / 100;
@@ -134,12 +110,13 @@ export function useAgencyLedger(user: AuthUser | null) {
       monthAds: month.length,
       monthRevenue: sum(month, (b) => b.taxable),
       totalRevenue: sum(list, (b) => b.taxable),
-      commissionTotal: sum(list, (b) => b.commission),
-      commissionMonth: sum(month, (b) => b.commission),
+      /** Agency-offer savings (the admin-configured % off each booking, recorded by the server). */
+      savingsTotal: sum(list, (b) => b.commission),
+      savingsMonth: sum(month, (b) => b.commission),
     };
-  }, [data]);
+  }, [bookings]);
 
-  return { sync, ready: data !== null, balance: data?.balance ?? 0, bookings: data?.bookings ?? [], stats, book, topUp };
+  return { sync, ready: bookings !== null, bookings: bookings ?? [], stats, book };
 }
 
 export interface SyncState { status: "checking" | "ok" | "local" | "error"; note?: string }
@@ -168,7 +145,7 @@ export async function saveAgencyBooking(user: AuthUser, b: AgencyBooking): Promi
         meta: { roNumber: b.roNumber, verificationId: b.verificationId, kind: b.kind, adTypeLabel: b.adTypeLabel, categoryName: b.categoryName, paperName: b.paperName, editionName: b.editionName, sizeLabel: b.sizeLabel, taxable: b.taxable, createdAt: b.createdAt },
       },
     },
-    status: "confirmed", // paid from the partner wallet
+    status: "pending_payment", // becomes confirmed only when /api/wallet/pay really debits the wallet
   };
   const { error } = await supabase.from("bookings").insert(row);
   return error ? { ok: false, error: error.message } : { ok: true };
@@ -196,7 +173,7 @@ function rowToBooking(r: BookingRow & { created_at?: string }): AgencyBooking | 
     taxable: Number(m.taxable ?? r.pricing.baseRate ?? 0),
     gst: Number(r.pricing.gst ?? 0),
     total: Number(r.pricing.total ?? 0),
-    commission: Number(r.pricing.commission ?? 0),
+    commission: Number((r as { agency_discount_amount?: number | string | null }).agency_discount_amount ?? r.pricing.commission ?? 0),
   };
 }
 

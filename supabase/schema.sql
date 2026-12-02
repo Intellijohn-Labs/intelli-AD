@@ -30,7 +30,10 @@ alter table public.bookings enable row level security;
 drop policy if exists "anon can insert bookings" on public.bookings;
 create policy "anon can insert bookings" on public.bookings
   for insert to anon, authenticated
-  with check (status in ('pending_payment', 'confirmed') and booking_ref like 'INT-%');
+  with check (status = 'pending_payment' and booking_ref like 'INT-%');
+-- Only the server (service-role key, via /api/wallet/pay after the wallet is really debited) may set status = 'confirmed'.
+-- The browser also gets no UPDATE/DELETE on bookings. The agency bill columns are guarded further down (after agencies' alter table).
+revoke update, delete on public.bookings from anon, authenticated;
 
 -- Artwork bucket: public read (the photo is printed in the paper); uploads limited by size and type.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -100,7 +103,7 @@ alter table public.publication_rates add column if not exists min_lines integer 
 alter table public.publication_rates add column if not exists min_sq_cm numeric(8,2) check (min_sq_cm is null or min_sq_cm > 0);
 alter table public.publication_rates add column if not exists cutoff_days integer check (cutoff_days is null or cutoff_days between 0 and 30);
 alter table public.publication_rates add column if not exists cutoff_time text check (cutoff_time is null or cutoff_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
--- true = the entered rates already include 18% GST (cards say "incl. GST"; the calculator backs GST out before adding it once).
+-- true = the entered rates already include GST (5%, see GST_RATE in lib/pricing.ts) (cards say "incl. GST"; the calculator backs GST out before adding it once).
 alter table public.publication_rates add column if not exists gst_included boolean not null default false;
 
 -- Per-newspaper settings read by the booking flow: print_days = weekdays it prints (0 = Sunday … 6 = Saturday; null = every
@@ -507,3 +510,10 @@ alter table public.bookings add column if not exists agency_discount_amount nume
 alter table public.bookings add column if not exists final_payable_amount numeric(12,2);
 create index if not exists bookings_agency_id_idx on public.bookings (agency_id, created_at desc) where agency_id is not null;
 NOTIFY pgrst, 'reload schema';
+
+-- ── Bookings insert policy, hardened (see supabase/migrations/20261202_bookings_rls_hardening.sql) ─────────────────────
+-- Now that the agency bill columns exist, the browser may not pre-fill them either: only the server writes agency_id, offer % and amounts.
+drop policy if exists "anon can insert bookings" on public.bookings;
+create policy "anon can insert bookings" on public.bookings
+  for insert to anon, authenticated
+  with check (status = 'pending_payment' and booking_ref like 'INT-%' and agency_id is null and agency_offer_percent is null and gross_amount is null and agency_discount_amount is null and final_payable_amount is null);

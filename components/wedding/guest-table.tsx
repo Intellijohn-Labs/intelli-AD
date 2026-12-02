@@ -19,7 +19,7 @@ export function GuestTable({ guests, onChange, busyId, onSend, onPreview, cooldo
   busyId: string | null;
   onSend: (g: Guest) => void;
   onPreview: (g: Guest) => void;
-  /** Milliseconds until this guest's number may be sent to again (0 = now): the 2-per-15-minutes cooldown. */
+  /** Milliseconds until this guest's number may be sent to again (0 = now): the 2-per-rolling-24-hours cooldown. */
   cooldownLeft: (phone: string) => number;
   /** The user confirmed this guest replied on WhatsApp (lifts the cooldown for that number). */
   onReplied: (phone: string) => void;

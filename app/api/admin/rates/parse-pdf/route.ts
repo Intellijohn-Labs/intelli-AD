@@ -5,7 +5,7 @@ import { newspapers } from "@/data/newspapers";
 import { parseJsonLoose } from "@/lib/json-repair";
 import { buildExtractionPrompt, EXTRACTION_SYSTEM, expandCompact, mergeExtractions, type ExtractionPass } from "@/lib/rate-import";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getSessionUser, isAdminUser } from "@/lib/supabase/session";
+import { requireAdmin } from "@/lib/custom-templates-server";
 
 export const maxDuration = 60;
 
@@ -90,15 +90,9 @@ function throttled(id: string) {
 }
 
 export async function POST(req: Request) {
-  const origin = req.headers.get("origin");
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-  if (origin && host) {
-    let ok = false;
-    try { ok = new URL(origin).host === host; } catch { /* malformed */ }
-    if (!ok) return NextResponse.json({ error: "Forbidden origin.", status: 403 }, { status: 403 });
-  }
-  const user = await getSessionUser();
-  if (!isAdminUser(user)) return NextResponse.json({ error: "Not authorised.", status: 403 }, { status: 403 });
+  const g = await requireAdmin(req); // origin check + session (401) + admin role (403) before anything else
+  if ("error" in g) return g.error;
+  const user = g.user;
   if (throttled(user?.id ?? "admin")) return NextResponse.json({ error: "Too many imports. Please wait a few minutes.", status: 429 }, { status: 429 });
 
   let form: FormData;

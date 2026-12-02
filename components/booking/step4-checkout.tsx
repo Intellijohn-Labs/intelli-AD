@@ -99,6 +99,7 @@ export function Step4Checkout() {
         values.paymentMethod as PaymentMethod,
         res.ref ?? ref,
         agencyOffer,
+        values.paymentMethod === "wallet", // paid only when the wallet was really debited above
       );
       update({ receipt });
     }, 1500);
@@ -160,7 +161,7 @@ export function Step4Checkout() {
               {!wallet ? "Sign in to pay from your wallet." : walletShort ? <>Not enough balance ({formatPaise(wallet.balancePaise)} available, {formatPaise(totalPaise)} needed). <Link href="/wallet" className="underline">Add money</Link></> : `${formatPaise(totalPaise)} will be deducted from your ${formatPaise(wallet.balancePaise)} balance.`}
             </p>
           )}
-          <p className="mt-2 text-xs text-zinc-500">{t("Demo checkout: no real payment is taken and no card details are collected.")}</p>
+          <p className="mt-2 text-xs text-zinc-500">{t("Demo checkout: no real payment is taken and no card details are collected.")} {method !== "wallet" && "Only Wallet payments confirm a booking right now; other methods keep it as Payment Pending."}</p>
         </fieldset>
       </div>
 

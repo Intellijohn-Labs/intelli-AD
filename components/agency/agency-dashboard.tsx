@@ -1,7 +1,9 @@
 "use client";
 
 import { agencyNotice } from "@/lib/agency-notice";
-import type { AgencyOffer } from "@/lib/agency-shared";
+import { applyOffer, type AgencyOffer } from "@/lib/agency-shared";
+import { useWallet } from "@/components/wallet/use-wallet";
+import { formatPaise } from "@/lib/wallet-shared";
 import { useSwr } from "@/lib/swr-lite";
 import { BadgeIndianRupee, Building2, FileText, Percent, Plus, Printer, Wallet, Zap } from "lucide-react";
 import Link from "next/link";
@@ -10,7 +12,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { getAdType, getCategory } from "@/data/categories";
 import { newspapers } from "@/data/newspapers";
-import { customerReceiptsHtml, newBookingId, useAgencyLedger, type AgencyBooking, type ExpressKind } from "@/lib/agency";
+import { customerReceiptsHtml, newBookingId, useAgencyLedger, type AgencyBooking, type BookResult, type ExpressKind } from "@/lib/agency";
 import { useAuth, type AuthUser } from "@/lib/auth";
 import { earliestRelease, isBookable } from "@/lib/cutoff";
 import { SIZE_PRESETS } from "@/lib/display";
@@ -47,6 +49,7 @@ export function AgencyDashboard() {
   const [last, setLast] = useState<AgencyBooking | null>(null);
 
   const { data: agencyState } = useSwr<AgencyOffer>(user ? "/api/agency/offer" : null, { maxAge: 5000 });
+  const { data: wallet } = useWallet(0); // the REAL wallet (Supabase), not a browser-only ledger
   if (!ready || !user) return null;
   if (!user.is_agency && user.partner_status === "pending") {
     return (
@@ -69,14 +72,15 @@ export function AgencyDashboard() {
     );
   }
 
-  const rate = user.commission_rate ?? 10;
+  const offerPct = agencyState?.approved ? agencyState.offerPercent : 0; // the admin-configured offer (custom or default), from Supabase
+  const balance = wallet ? wallet.balancePaise / 100 : 0;
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const allOn = ledger.bookings.length > 0 && selected.length === ledger.bookings.length;
   const stat = (icon: typeof Wallet, label: string, value: string, sub?: string) => ({ icon, label, value, sub });
   const stats = [
     stat(FileText, "Total ads booked", String(ledger.stats.totalAds), `${ledger.stats.monthAds} this month`),
     stat(BadgeIndianRupee, "Monthly revenue", formatINR(ledger.stats.monthRevenue), `${formatINR(ledger.stats.totalRevenue)} all time (excl. GST)`),
-    stat(Percent, "Commission earned", formatINR(ledger.stats.commissionTotal), `${formatINR(ledger.stats.commissionMonth)} this month · ${rate}% rate`),
+    stat(Percent, "Offer savings", formatINR(ledger.stats.savingsTotal), `${formatINR(ledger.stats.savingsMonth)} this month · ${offerPct}% agency offer`),
   ];
 
   return (
@@ -85,8 +89,8 @@ export function AgencyDashboard() {
         <div>
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-blue-700 dark:text-sky-300">Partner dashboard</p>
           <h1 className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">{user.agency_name}</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-200">{user.akshaya_code} · Commission rate {rate}%</p>
-          {ledger.sync.status === "local" && <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200">Local Demo Mode (Cloud Sync Pending)</span>}
+          <p className="text-sm text-slate-600 dark:text-slate-200">{user.akshaya_code} · Agency offer {offerPct}%{agencyState && !agencyState.approved ? " (not active: account not approved in Agencies)" : ""}</p>
+          {ledger.sync.status === "local" && <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200">Bookings not synced: sign in with an approved partner account</span>}
         </div>
       </div>
 
@@ -96,17 +100,15 @@ export function AgencyDashboard() {
         </p>
       )}
 
-      <section aria-label="Wallet and commission" className="mt-6 grid gap-4 md:grid-cols-4">
+      <section aria-label="Wallet and offer savings" className="mt-6 grid gap-4 md:grid-cols-4">
         {/* Own dark surface (not the shared white card), explicit text colours: readable in light and dark mode */}
         <div className="rounded-xl border border-slate-700/60 bg-[#0B1F4B] p-5 text-white shadow-sm">
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-200"><Wallet className="h-4 w-4" aria-hidden="true" /> Wallet balance</p>
-          <p className="mt-2 font-mono text-3xl font-bold tabular-nums !text-white" aria-live="polite">{formatINR(ledger.balance, { decimals: true })}</p>
+          <p className="mt-2 font-mono text-3xl font-bold tabular-nums !text-white" aria-live="polite">{wallet ? formatPaise(wallet.balancePaise) : "…"}</p>
           <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Add funds">
-            {[5000, 10000, 25000].map((n) => (
-              <button key={n} type="button" onClick={() => { ledger.topUp(n); toast(`Added ${formatINR(n)} (demo top-up)`); }} className="inline-flex items-center gap-1 rounded-md bg-sky-300 px-2.5 py-1 text-xs font-bold !text-[#0B1F4B] transition-colors hover:bg-sky-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><Plus className="h-3 w-3" aria-hidden="true" />{formatINR(n)}</button>
-            ))}
+            <Link href="/wallet" className="inline-flex items-center gap-1 rounded-md bg-sky-300 px-2.5 py-1 text-xs font-bold !text-[#0B1F4B] transition-colors hover:bg-sky-200"><Plus className="h-3 w-3" aria-hidden="true" /> Add money</Link>
           </div>
-          <p className="mt-2 text-[11px] !text-slate-200">Demo wallet: top-ups are simulated, no payment is taken.</p>
+          <p className="mt-2 text-[11px] !text-slate-200">Your real wallet: express bookings are paid from this balance.</p>
         </div>
         {stats.map((s) => (
           <div key={s.label} className={card}>
@@ -118,7 +120,7 @@ export function AgencyDashboard() {
       </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.1fr_1fr]">
-        <ExpressForm user={user} rate={rate} balance={ledger.balance} onBook={(b) => { if (ledger.book(b)) { setLast(b); toast(`Booked ${b.roNumber} from wallet`); return true; } return false; }} />
+        <ExpressForm user={user} offerPct={offerPct} balance={balance} walletReady={!!wallet} onBook={async (b) => { const r = await ledger.book(b); if (r.ok) { setLast(r.booking); toast(`Booked ${r.booking.roNumber} from wallet`); } return r; }} />
 
         <section aria-labelledby="bk-h" className={cn(card, "h-fit")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -151,7 +153,7 @@ export function AgencyDashboard() {
                     </div>
                     <div className="text-right text-sm">
                       <p className="font-mono font-bold">{formatINR(b.total, { decimals: true })}</p>
-                      <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">+{formatINR(b.commission, { decimals: true })}</p>
+                      {b.commission > 0 && <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">offer −{formatINR(b.commission, { decimals: true })}</p>}
                       <button type="button" onClick={() => printReceipts(user, [b])} className="text-xs font-bold text-blue-700 underline dark:text-sky-300">Receipt</button>
                     </div>
                   </li>
@@ -166,7 +168,8 @@ export function AgencyDashboard() {
 }
 
 /** Fast single-page entry: no marketing, no wizard. Pay straight from the wallet. */
-function ExpressForm({ user, rate, balance, onBook }: { user: AuthUser; rate: number; balance: number; onBook: (b: AgencyBooking) => boolean }) {
+function ExpressForm({ user, offerPct, balance, walletReady, onBook }: { user: AuthUser; offerPct: number; balance: number; walletReady: boolean; onBook: (b: AgencyBooking) => Promise<BookResult> }) {
+  const [busy, setBusy] = useState(false);
   const [kindId, setKindId] = useState<ExpressKind>("classified-text");
   const [textCategory, setTextCategory] = useState<CategoryId>("business");
   const [paperId, setPaperId] = useState(newspapers[0].id);
@@ -195,20 +198,23 @@ function ExpressForm({ user, rate, balance, onBook }: { user: AuthUser; rate: nu
     [kind, category, paperId, editionId, printText, preset, color, paper, ratesVersion], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const t = quote.totals;
-  const commission = Math.round(t.taxable * rate) / 100;
-  const short = t.total > balance;
+  // Display of the server's bill: gross (incl. GST) minus the admin-configured agency offer. The server recomputes it from the database when the wallet is charged.
+  const bill = applyOffer(t.total, offerPct);
+  const short = walletReady && bill.net > balance;
 
-  const submit = () => {
+  const submit = async () => {
+    if (busy) return;
     if (name.trim().length < 2) return setErr("Enter the customer's name.");
     if (!/^[6-9]\d{9}$/.test(phone.trim())) return setErr("Enter a valid 10-digit customer mobile number.");
     if (text.trim().length < 15) return setErr("Enter the ad text (at least 15 characters).");
     if (text.trim().length > 600) return setErr("Keep the ad under 600 characters.");
     if (!isBookable(releaseDate, [paperId], kind.adType, now)) return setErr("The cut-off for that date has passed. Pick a later date.");
     if (!quote.lines.length || t.total <= 0) return setErr("Rates for this publication aren't published yet. Choose another publication or ask the admin to upload its rate sheet.");
-    if (short) return setErr("Wallet balance is too low. Add funds first.");
-    setErr("");
+    if (!walletReady) return setErr("Your wallet is still loading, or you need to sign in again.");
+    if (short) return setErr("Wallet balance is too low. Add money to your wallet first.");
+    setErr(""); setBusy(true);
     const ref = newBookingId();
-    const ok = onBook({
+    const res = await onBook({
       id: ref,
       roNumber: `RO/${now.getFullYear()}/${Array.from({ length: 6 }, () => Math.floor(Math.random() * 10)).join("")}`,
       verificationId: ref,
@@ -225,7 +231,7 @@ function ExpressForm({ user, rate, balance, onBook }: { user: AuthUser; rate: nu
       taxable: t.taxable,
       gst: t.gst,
       total: t.total,
-      commission,
+      commission: bill.discount, // shown until the server confirms the recorded discount
       adType: kind.adType,
       category,
       paperId,
@@ -235,7 +241,8 @@ function ExpressForm({ user, rate, balance, onBook }: { user: AuthUser; rate: nu
       lines: quote.metrics.lines,
       colorMode: color,
     });
-    if (!ok) return setErr("Wallet balance is too low. Add funds first.");
+    setBusy(false);
+    if (!res.ok) return setErr(res.error);
     setText(""); setName(""); setPhone("");
   };
 
@@ -287,13 +294,14 @@ function ExpressForm({ user, rate, balance, onBook }: { user: AuthUser; rate: nu
       <dl className="mt-4 space-y-1 rounded-lg border border-dashed border-slate-400 p-3 font-mono text-xs">
         <div className="flex justify-between"><dt>Ad charges</dt><dd>{formatINR(t.taxable, { decimals: true })}</dd></div>
         <div className="flex justify-between"><dt>GST {Math.round(GST_RATE * 100)}%</dt><dd>{formatINR(t.gst, { decimals: true })}</dd></div>
-        <div className="flex justify-between text-sm font-bold"><dt>Wallet debit</dt><dd>{formatINR(t.total, { decimals: true })}</dd></div>
-        <div className="flex justify-between text-emerald-700 dark:text-emerald-300"><dt>Your commission ({rate}%, credited instantly)</dt><dd>+{formatINR(commission, { decimals: true })}</dd></div>
+        <div className="flex justify-between"><dt>Subtotal (incl. GST)</dt><dd>{formatINR(bill.gross, { decimals: true })}</dd></div>
+        {offerPct > 0 ? <div className="flex justify-between text-emerald-700 dark:text-emerald-300"><dt>Agency offer (−{offerPct}%)</dt><dd>−{formatINR(bill.discount, { decimals: true })}</dd></div> : <div className="flex justify-between text-slate-500"><dt>Agency offer</dt><dd>none active</dd></div>}
+        <div className="flex justify-between text-sm font-bold"><dt>Net payable (wallet debit)</dt><dd>{formatINR(bill.net, { decimals: true })}</dd></div>
       </dl>
       {err && <p role="alert" className="mt-3 text-sm font-medium text-red-700 dark:text-red-300">{err}</p>}
-      {short && !err && <p className="mt-3 text-xs font-medium text-amber-700 dark:text-amber-300">Wallet balance is below this booking. Add funds above.</p>}
-      <button type="button" onClick={submit} className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white hover:bg-blue-800">
-        <Wallet className="h-4 w-4" aria-hidden="true" /> Pay {formatINR(t.total, { decimals: true })} from wallet &amp; release
+      {short && !err && <p className="mt-3 text-xs font-medium text-amber-700 dark:text-amber-300">Wallet balance is below this booking. Add money above.</p>}
+      <button type="button" onClick={submit} disabled={busy} className="mt-4 flex w-full disabled:opacity-60 items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white hover:bg-blue-800">
+        <Wallet className="h-4 w-4" aria-hidden="true" /> {busy ? "Processing…" : `Pay ${formatINR(bill.net, { decimals: true })} from wallet & release`}
       </button>
       <p className="mt-2 text-center text-[11px] text-slate-500">Booking as {user.agency_name}. Billing carries your centre name.</p>
     </section>

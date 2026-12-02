@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { TEMPLATES } from "@/lib/wedding";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { getSessionUser, isAdminUser } from "@/lib/supabase/session";
+import { adminGate } from "@/lib/custom-templates-server";
 
 const IDS = new Set(TEMPLATES.map((t) => t.id));
 const body = z.object({
@@ -17,14 +16,12 @@ const body = z.object({
 
 /** Admin only: enable / disable a template, or soft-delete / restore it. */
 export async function PATCH(request: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Sign in as an admin." }, { status: 401 });
-  if (!isAdminUser(user)) return NextResponse.json({ error: "Not authorised." }, { status: 403 });
+  const g = await adminGate(request); // origin check + session (401) + admin role (403) before anything else
+  if ("error" in g) return g.error;
 
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request." }, { status: 400 });
-  const admin = createAdminClient();
-  if (!admin) return NextResponse.json({ error: "SUPABASE_SERVICE_ROLE_KEY isn't set on the server." }, { status: 503 });
+  const admin = g.admin;
 
   const { templateId, enabled, deleted, premium, unlockPricePaise } = parsed.data;
   const { error } = await admin.from("invitation_template_settings").upsert(

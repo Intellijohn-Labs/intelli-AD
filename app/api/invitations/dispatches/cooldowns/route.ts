@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
 const body = z.object({ phones: z.array(z.string().max(32)).max(3000) });
 
-/** Recent send times (ms) for the numbers in the guest list, so the browser can run the same 2-per-15-minutes countdown the server enforces. */
+/** Recent send times (ms) for the numbers in the guest list, so the browser can run the same 2-per-rolling-24-hours countdown the server enforces. */
 export async function POST(req: Request) {
   if (!(await getSessionUser())) return NextResponse.json({ error: "Sign in required." }, { status: 401, headers: NO_STORE });
   const parsed = body.safeParse(await req.json().catch(() => null));

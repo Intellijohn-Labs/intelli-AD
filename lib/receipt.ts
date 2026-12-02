@@ -23,6 +23,8 @@ export interface ReceiptData {
   transactionId: string;
   paidAt: string;
   paymentMethod: PaymentMethod;
+  /** True only when the money was actually taken (today: wallet payments). Anything else is a booking awaiting payment. */
+  paid: boolean;
   contact: { fullName: string; email: string; phone: string; company?: string; gstin?: string; address: string };
   adTypeLabel: string;
   categoryName: string;
@@ -49,6 +51,7 @@ export function createReceipt(
   paymentMethod: PaymentMethod,
   bookingId?: string,
   agencyOffer?: ReceiptData["agencyOffer"],
+  paid = paymentMethod === "wallet",
 ): ReceiptData {
   const paperIds = Object.keys(s.selection).filter((k) => s.selection[k].length);
   const isText = s.adType === "classified-text";
@@ -70,6 +73,7 @@ export function createReceipt(
     transactionId: `TXN${digits(12)}`,
     paidAt: now.toISOString(),
     paymentMethod,
+    paid,
     contact,
     adTypeLabel: getAdType(s.adType).label,
     categoryName: getCategory(s.categoryId)?.name ?? "General",
@@ -92,7 +96,7 @@ const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 /** Standalone, printable Release Order document. */
 export function receiptToHtml(r: ReceiptData): string {
-  const t = r.quote.totals;
+  const t = r.quote.totals, isPaid = r.paid ?? r.paymentMethod === "wallet";
   // Absolute URL so the logo still loads when the receipt opens as a blob / new window.
   const logoUrl = typeof location !== "undefined" ? `${location.origin}/logo.png` : "/logo.png";
   const rows = r.quote.lines
@@ -115,13 +119,13 @@ th,td{padding:6px 8px;border-bottom:1px solid #ddd;text-align:left}.n{text-align
 .seller{font-family:Arial,sans-serif;font-size:12px;color:#333;line-height:1.5;margin:-4px 0 14px}
 .stamp{border:2px solid #1b7a3e;color:#1b7a3e;padding:4px 10px;font-family:Arial,sans-serif;font-weight:bold;transform:rotate(-4deg);display:inline-block}
 </style></head><body>
-<header><div><h1><img src="${esc(logoUrl)}" alt="AI admanager" width="64" height="64" style="vertical-align:middle;border-radius:10px"></h1><div class="sub">Release Order · Newspaper advertising</div></div><div class="stamp">PAID</div></header>
+<header><div><h1><img src="${esc(logoUrl)}" alt="AI admanager" width="64" height="64" style="vertical-align:middle;border-radius:10px"></h1><div class="sub">Release Order · Newspaper advertising</div></div><div class="stamp"${isPaid ? "" : ' style="border-color:#b45309;color:#b45309"'}>${isPaid ? "PAID" : "PAYMENT PENDING"}</div></header>
 <div class="seller"><b>${esc(COMPANY.tradeName)}</b> · ${esc(COMPANY.constitution)} (Proprietor: ${esc(COMPANY.legalName)})<br>GSTIN: ${esc(COMPANY.gstin)}<br>${esc(COMPANY.addressLines.join(" "))}</div>
 <div class="meta">
 <div><b>RO number</b>${esc(r.roNumber)}</div><div><b>Booking ID</b>${esc(r.bookingId)}</div>
 <div><b>Advertiser</b>${esc(r.contact.fullName)}${r.contact.company ? ", " + esc(r.contact.company) : ""}</div><div><b>Release date${(r.insertionDates?.length ?? 1) > 1 ? "s" : ""}</b>${esc((r.insertionDates?.length ? r.insertionDates : [r.releaseDate]).map((d) => formatDate(d)).join(", "))}</div>
 <div><b>Ad type</b>${esc(r.adTypeLabel)}</div><div><b>Category</b>${esc(r.categoryName)}</div>
-<div><b>Payment</b>${esc(PAYMENT_LABEL[r.paymentMethod])} · ${esc(r.transactionId)}</div><div><b>Paid on</b>${esc(formatDateTime(r.paidAt))}</div>
+<div><b>Payment</b>${esc(PAYMENT_LABEL[r.paymentMethod])} · ${esc(r.transactionId)}</div><div><b>${isPaid ? "Paid on" : "Booked on"}</b>${esc(formatDateTime(r.paidAt))}</div>
 ${r.contact.gstin ? `<div><b>GSTIN</b>${esc(r.contact.gstin.toUpperCase())}</div>` : ""}<div><b>Billing address</b>${esc(r.contact.address)}</div>
 </div>
 <h3>Advertisement</h3>
@@ -129,7 +133,7 @@ ${r.adText ? `<div class="ad">${esc(r.adText)}</div>` : `<p>${esc(r.displaySpec 
 ${r.enhancements.length ? `<p>Enhancements: ${r.enhancements.map(esc).join(", ")}</p>` : ""}
 <h3>Insertions &amp; charges</h3>
 <table><thead><tr><th>Publication / edition</th><th class="n">Charge</th><th class="n">Discount</th><th class="n">Net</th></tr></thead><tbody>${rows}
-${t.multiDay > 0 ? `<tr><td colspan="3">Multi-day savings (${t.multiDayPct}% for ${t.insertions} insertions)</td><td class="n">−${formatINR(t.multiDay, { decimals: true })}</td></tr>` : ""}${row("Subtotal after discounts", t.taxable)}${row(`GST (${Math.round(GST_RATE * 100)}%)`, t.gst)}${r.agencyOffer ? `${row("Subtotal (incl. GST)", r.agencyOffer.gross)}<tr><td colspan="3">Agency offer (−${r.agencyOffer.percent}%)</td><td class="n">−${formatINR(r.agencyOffer.discount, { decimals: true })}</td></tr>${row("Net payable", r.agencyOffer.net, true)}` : row("Total paid", t.total, true)}</tbody></table>
-<p style="font-family:Arial;font-size:11px;color:#666">This is a computer-generated Release Order for a demo booking. Booking cut-offs: ${r.cutoffs.map((c) => esc(c.paper) + " – " + esc(formatDateTime(c.cutoff))).join("; ")}.</p>
+${t.multiDay > 0 ? `<tr><td colspan="3">Multi-day savings (${t.multiDayPct}% for ${t.insertions} insertions)</td><td class="n">−${formatINR(t.multiDay, { decimals: true })}</td></tr>` : ""}${row("Subtotal after discounts", t.taxable)}${row(`GST (${Math.round(GST_RATE * 100)}%)`, t.gst)}${r.agencyOffer ? `${row("Subtotal (incl. GST)", r.agencyOffer.gross)}<tr><td colspan="3">Agency offer (−${r.agencyOffer.percent}%)</td><td class="n">−${formatINR(r.agencyOffer.discount, { decimals: true })}</td></tr>${row("Net payable", r.agencyOffer.net, true)}` : row(isPaid ? "Total paid" : "Total payable", t.total, true)}</tbody></table>
+<p style="font-family:Arial;font-size:11px;color:#666">${isPaid ? "This is a computer-generated Release Order for a demo booking." : "Payment is still pending: this booking is not confirmed until it is paid (pay from your wallet to confirm it)."} Booking cut-offs: ${r.cutoffs.map((c) => esc(c.paper) + " – " + esc(formatDateTime(c.cutoff))).join("; ")}.</p>
 </body></html>`;
 }

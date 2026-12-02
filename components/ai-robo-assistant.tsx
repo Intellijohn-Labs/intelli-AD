@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { COMPANY } from "@/lib/company";
 import { GUIDE_CHIPS, GUIDE_GREETING, guideAnswer, NUDGES } from "@/lib/robo-guide";
 import { waLink } from "@/lib/robo-kb";
-import { useWallet } from "@/components/wallet/use-wallet";
+import type { AssistantSnapshot } from "@/lib/assistant-shared";
 import { formatPaise } from "@/lib/wallet-shared";
 import { cn } from "@/lib/utils";
 import { RoboBot, type BotMood } from "@/components/robo-bot";
 
-interface Msg { id: number; from: "bot" | "me"; text: string; human?: boolean }
+interface Msg { id: number; from: "bot" | "me"; text: string; human?: boolean; phone?: string }
 
 /** Floating Robo helper on every customer page: stacked above the WhatsApp button (never over it), with an instant offline knowledge base. */
 export function AiRoboAssistant() {
@@ -22,7 +22,7 @@ export function AiRoboAssistant() {
   const [open, setOpen] = useState(false), [hover, setHover] = useState(false), [thinking, setThinking] = useState(false);
   const [teaser, setTeaser] = useState(false), [teaserText, setTeaserText] = useState(NUDGES[0]), [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
-  const seq = useRef(1), listRef = useRef<HTMLDivElement>(null), inputRef = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const busy = useRef(false), seq = useRef(1), listRef = useRef<HTMLDivElement>(null), inputRef = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // ── Drag to reposition: default is the bottom-right corner; a press that moves more than 5 px drags the robot (clamped inside the viewport), anything less is a click. ──
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null), [dragging, setDragging] = useState(false), [vp, setVp] = useState({ w: 1280, h: 800 });
   const btnRef = useRef<HTMLButtonElement>(null), drag = useRef<{ px: number; py: number; ox: number; oy: number; moved: boolean } | null>(null), last = useRef<{ x: number; y: number } | null>(null), suppress = useRef(false);
@@ -46,7 +46,11 @@ export function AiRoboAssistant() {
     const d = drag.current; drag.current = null;
     if (d?.moved) { suppress.current = true; setTimeout(() => { suppress.current = false; }, 0); setDragging(false); try { if (last.current) sessionStorage.setItem("robo-pos", JSON.stringify(last.current)); } catch { /* ignore */ } }
   };
-  const { data: wallet } = useWallet(0, open); // live balance and prices, fetched only once the chat is opened
+  /** Reads the live site snapshot (prices, templates, rate cards, offers, your wallet) straight from the database. Never cached, so admin changes show immediately. */
+  const loadSnap = async (): Promise<AssistantSnapshot | null> => {
+    try { const r = await fetch("/api/assistant", { cache: "no-store", signal: AbortSignal.timeout(5000) }); if (r.ok) { return (await r.json()) as AssistantSnapshot; } } catch { /* offline: the answer says the live rate isn't available */ }
+    return null;
+  };
 
   useEffect(() => { // helpful English nudge, shown every ~45 s while the chat is closed (stops for the visit once dismissed)
     let off = false, i = Math.floor(Math.random() * NUDGES.length), hide: ReturnType<typeof setTimeout>, next: ReturnType<typeof setTimeout>;
@@ -58,7 +62,13 @@ export function AiRoboAssistant() {
   }, []);
   const dismissTeaser = () => { setTeaser(false); try { sessionStorage.setItem("robo-teaser", "1"); } catch { /* ignore */ } };
 
-  useEffect(() => { if (open && msgs.length === 0) setMsgs([{ id: seq.current++, from: "bot", text: GUIDE_GREETING(wallet ? formatPaise(wallet.balancePaise) : null) }]); if (open) { dismissTeaser(); setTimeout(() => inputRef.current?.focus(), 60); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // on every open: refresh the live snapshot, then greet (with the live balance when signed in)
+    if (!open) return;
+    dismissTeaser(); setTimeout(() => inputRef.current?.focus(), 60);
+    let off = false;
+    void loadSnap().then((sn) => { if (!off) setMsgs((m) => (m.length ? m : [{ id: seq.current++, from: "bot", text: GUIDE_GREETING(sn?.user?.balancePaise != null ? formatPaise(sn.user.balancePaise) : null) }])); });
+    return () => { off = true; };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [msgs, thinking]);
   useEffect(() => { if (!open) return; const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc); }, [open]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -66,20 +76,25 @@ export function AiRoboAssistant() {
   // Mirror the user's language and script: instant built-in answers for common questions, the model (/api/assistant) for everything else, and the
   // built-in knowledge base again if the model is unavailable.
   const ask = async (q: string) => {
-    const text = q.trim(); if (!text || thinking) return;
+    const text = q.trim(); if (!text || thinking || busy.current) return;
+    busy.current = true; const t0 = Date.now();
     const history = msgs.slice(-6).map((m) => ({ from: m.from, text: m.text.slice(0, 600) }));
     setMsgs((m) => [...m, { id: seq.current++, from: "me", text }]); setInput(""); setThinking(true);
-    const ctx = { signedIn: !!wallet, balancePaise: wallet?.balancePaise ?? null, imagePaise: wallet?.pricing.imagePaise ?? null, videoPaise: wallet?.pricing.videoPaise ?? null, unlockPaise: wallet?.pricing.defaultUnlockPaise ?? null };
+    // Fresh live snapshot for every question (also for signed-out visitors): nothing is remembered from an earlier answer.
+    const sn = (await loadSnap()) ?? null;
+    const ctx = { signedIn: !!sn?.user, balancePaise: sn?.user?.balancePaise ?? null, imagePaise: sn?.pricing?.imagePaise ?? null, videoPaise: sn?.pricing?.videoPaise ?? null, unlockPaise: sn?.pricing?.unlockPaise ?? null, snap: sn };
     const local = guideAnswer(text, ctx);
     let reply = local.text, human = local.human;
     if (!(local.confident && local.localized)) {
       try {
-        const res = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, history, prices: { imagePaise: ctx.imagePaise, videoPaise: ctx.videoPaise, unlockPaise: ctx.unlockPaise } }), signal: AbortSignal.timeout(14000) });
-        const j = (await res.json().catch(() => ({}))) as { reply?: string };
-        if (res.ok && j.reply) { reply = j.reply; human = false; }
+        const res = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, history }), signal: AbortSignal.timeout(14000) });
+        const j = (await res.json().catch(() => ({}))) as { reply?: string; human?: boolean };
+        if (res.ok && j.reply) { reply = j.reply; human = !!j.human; }
       } catch { /* offline or slow: the built-in reply stands */ }
     }
-    setThinking(false); setMsgs((m) => [...m, { id: seq.current++, from: "bot", text: reply, human }]);
+    const wait = 1000 - (Date.now() - t0); // keep the typing dots up for a natural ~1 s minimum
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    setThinking(false); busy.current = false; setMsgs((m) => [...m, { id: seq.current++, from: "bot", text: reply, human, phone: sn?.contact.phone }]);
   };
 
   if (hidden) return null;
@@ -110,10 +125,10 @@ export function AiRoboAssistant() {
             {msgs.map((m) => (
               <div key={m.id} className={cn("flex flex-col gap-1.5", m.from === "me" ? "items-end" : "items-start")}>
                 <p className={cn("max-w-[88%] rounded-2xl px-3 py-2 leading-relaxed whitespace-pre-line", m.from === "me" ? "rounded-br-sm bg-[#D12014] text-white" : "rounded-bl-sm bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-slate-100")}>{m.text}</p>
-                {m.human && <a href={waLink()} target="_blank" rel="noopener noreferrer" data-robo-human className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-xs font-extrabold text-[#06371a] hover:brightness-95"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Chat on WhatsApp</a>}
+                {m.human && <a href={m.phone ? `https://wa.me/${m.phone.replace(/\D/g, "")}?text=${encodeURIComponent("Hello, I need help with AI Ad Manager.")}` : waLink()} target="_blank" rel="noopener noreferrer" data-robo-human className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-xs font-extrabold text-[#06371a] hover:brightness-95"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Chat on WhatsApp</a>}
               </div>
             ))}
-            {thinking && <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-slate-100 px-3 py-3 dark:bg-white/10" aria-label="Robo is typing" style={{ width: "fit-content" }}><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /></div>}
+            {thinking && <div className="flex items-center gap-2" role="status" aria-label="Robo is typing"><span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0A0B0D]"><RoboBot mood="thinking" talk size={20} shadow={false} className="rb-pearl" /></span><div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-slate-100 px-3 py-3 dark:bg-white/10"><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /></div></div>}
           </div>
           <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Quick questions">
             {GUIDE_CHIPS.map((c) => <button key={c.label} type="button" onClick={() => ask(c.q)} disabled={thinking} className="no-touch min-h-11 shrink-0 rounded-full border border-slate-300 px-3 text-xs font-bold whitespace-nowrap text-slate-800 hover:border-[#D12014] hover:text-[#D12014] disabled:opacity-50 dark:border-slate-600 dark:text-slate-100">{c.label}</button>)}

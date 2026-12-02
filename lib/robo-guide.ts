@@ -1,4 +1,5 @@
 import { COMPANY } from "@/lib/company";
+import type { AssistantSnapshot } from "@/lib/assistant-shared";
 import { detectLang, type Lang } from "@/lib/robo-lang";
 
 /**
@@ -8,12 +9,38 @@ import { detectLang, type Lang } from "@/lib/robo-lang";
  * unavailable the user gets a localised "please use the quick questions / WhatsApp" reply, never an answer in a different language.
  * Knows the signed-in user's live wallet balance and the current prices once the wallet has loaded.
  */
-export interface GuideCtx { signedIn: boolean; balancePaise: number | null; imagePaise: number | null; videoPaise: number | null; unlockPaise: number | null }
+export interface GuideCtx { signedIn: boolean; balancePaise: number | null; imagePaise: number | null; videoPaise: number | null; unlockPaise: number | null; /** The live site snapshot (database, fetched fresh by the chat); every price and rate below comes from it. */ snap: AssistantSnapshot | null }
 type Texts = Partial<Record<Lang, string>> & { en: string };
 interface G { id: string; keys: string[]; t: (c: GuideCtx) => Texts; human?: boolean }
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-const img = (c: GuideCtx) => rupees(c.imagePaise ?? 100), vid = (c: GuideCtx) => rupees(c.videoPaise ?? 200), unl = (c: GuideCtx) => rupees(c.unlockPaise ?? 2900);
+const RATE_TOKEN = "\u0001RATE\u0001"; // swapped for a localized "current rate" phrase when the live price couldn't be loaded (no hardcoded numbers)
+const money = (p: number | null) => (p === null ? RATE_TOKEN : rupees(p));
+const img = (c: GuideCtx) => money(c.imagePaise), vid = (c: GuideCtx) => money(c.videoPaise), unl = (c: GuideCtx) => money(c.unlockPaise);
+const NO_RATE: Record<Lang, string> = { en: "the current rate (shown in the Studio)", ml: "നിലവിലെ നിരക്ക് (Studio-യിൽ കാണാം)", mg: "ippozhathe nirakku (Studio-il kaanam)", hi: "मौजूदा दर (Studio में दिखती है)", hg: "maujooda rate (Studio mein dikhta hai)", ta: "தற்போதைய கட்டணம் (Studio-வில் தெரியும்)" };
+const LBL = {
+  prem: { en: "Premium unlock prices right now", ml: "പ്രീമിയം അൺലോക്ക് വിലകൾ ഇപ്പോൾ", mg: "Premium unlock vilakal ippol", hi: "प्रीमियम अनलॉक की मौजूदा कीमतें", hg: "Premium unlock ki maujooda keematein", ta: "பிரீமியம் திறப்பு விலைகள் இப்போது" },
+  count: { en: "Templates: {f} free, {p} premium", ml: "ടെംപ്ലേറ്റുകൾ: {f} സൗജന്യം, {p} പ്രീമിയം", mg: "Templates: {f} free, {p} premium", hi: "टेम्पलेट: {f} मुफ़्त, {p} प्रीमियम", hg: "Templates: {f} free, {p} premium", ta: "டெம்ப்ளேட்கள்: {f} இலவசம், {p} பிரீமியம்" },
+  rates: { en: "Newspaper rates (from)", ml: "പത്ര നിരക്കുകൾ (തുടക്കം)", mg: "Newspaper nirakkukal (thudakkam)", hi: "अखबार दरें (से शुरू)", hg: "Newspaper rates (se shuru)", ta: "செய்தித்தாள் விலைகள் (தொடக்கம்)" },
+  cls: { en: "classified", ml: "ക്ലാസിഫൈഡ്", mg: "classified", hi: "क्लासिफाइड", hg: "classified", ta: "வகைப்படுத்தப்பட்ட" },
+  disp: { en: "display", ml: "ഡിസ്പ്ലേ", mg: "display", hi: "डिस्प्ले", hg: "display", ta: "டிஸ்ப்ளே" },
+  agency: { en: "Current default agency offer", ml: "നിലവിലെ സ്ഥിര ഏജൻസി ഓഫർ", mg: "Ippozhathe default agency offer", hi: "मौजूदा डिफ़ॉल्ट एजेंसी ऑफर", hg: "Maujooda default agency offer", ta: "தற்போதைய இயல்புநிலை முகவர் சலுகை" },
+  mine: { en: "Your agency status", ml: "നിങ്ങളുടെ ഏജൻസി സ്ഥിതി", mg: "Ningalude agency status", hi: "आपका एजेंसी स्टेटस", hg: "Aapka agency status", ta: "உங்கள் முகவர் நிலை" },
+};
+/** The live-data line appended to an answer, in the user's language (names and numbers are language-neutral). Empty when the snapshot has nothing for this topic. */
+function liveExtra(id: string, c: GuideCtx, lang: Lang): string {
+  const s = c.snap; if (!s) return "";
+  const out: string[] = [];
+  const prem = () => { if (s.templates?.premiumList.length) out.push(`${LBL.prem[lang]}: ${s.templates.premiumList.slice(0, 8).map((t) => `${t.name} ${rupees(t.pricePaise)}`).join(", ")}${s.templates.premiumList.length > 8 ? "…" : ""}`); };
+  const cnt = () => { if (s.templates) out.push(LBL.count[lang].replace("{f}", String(s.templates.free)).replace("{p}", String(s.templates.premium))); };
+  const rates = (n: number) => { if (s.rates?.length) out.push(`${LBL.rates[lang]}: ${s.rates.slice(0, n).map((r) => `${r.paper}${r.classifiedFromRs !== null ? ` ${LBL.cls[lang]} ₹${r.classifiedFromRs}` : ""}${r.displayPerSqCmRs !== null ? ` ${LBL.disp[lang]} ₹${r.displayPerSqCmRs}/cm²` : ""}`).join("; ")}`); };
+  if (id === "rates") { cnt(); prem(); rates(5); }
+  else if (id === "unlock") { prem(); }
+  else if (id === "free") { cnt(); prem(); }
+  else if (id === "book") rates(5);
+  else if (id === "agency") { if (s.agencyDefaultPercent !== null) out.push(`${LBL.agency[lang]}: ${s.agencyDefaultPercent}%`); if (s.user?.agency) out.push(`${LBL.mine[lang]}: ${s.user.agency.status}${s.user.agency.status === "approved" ? `, ${s.user.agency.offerPercent}%` : ""}`); }
+  return out.length ? `\n\n${out.join("\n")}` : "";
+}
 const P1 = COMPANY.phones[0].display, MAIL = COMPANY.email;
 
 // Idle speech bubbles and the opening line stay in English on purpose.
@@ -160,12 +187,12 @@ const KB: G[] = [
     }) },
   { id: "track", keys: ["track", "track booking", "my bookings", "booking status", "status", "receipt", "where is my ad", "order status", "ട്രാക്ക്", "സ്റ്റാറ്റസ്", "ബുക്കിംഗ് സ്റ്റാറ്റസ്", "രസീത്", "track cheyyam", "track engane", "ट्रैक", "स्टेटस", "रसीद", "ட்ராக்", "நிலை", "ரசீது", "track karna"],
     t: () => ({
-      en: "Tracking 📦: use Track Booking in the top bar, or My Bookings in your account menu, to see each ad's status, release date and receipt. Keep your booking ID handy.",
-      ml: "ട്രാക്കിംഗ് 📦: ടോപ്പ് ബാറിലെ Track Booking, അല്ലെങ്കിൽ അക്കൗണ്ട് മെനുവിലെ My Bookings വഴി ഓരോ പരസ്യത്തിന്റെയും സ്റ്റാറ്റസ്, റിലീസ് തീയതി, രസീത് എന്നിവ കാണാം. ബുക്കിംഗ് ഐഡി കൈവശം വയ്ക്കൂ.",
-      mg: "Tracking 📦: top bar-ile Track Booking, allenkil account menu-vile My Bookings vazhi oro ad-inteyum status, release theeyathi, raseed ennivayum kaanaam. Booking ID kaivasham vaykkoo.",
-      hi: "ट्रैकिंग 📦: टॉप बार में Track Booking या अकाउंट मेन्यू में My Bookings से हर विज्ञापन का स्टेटस, प्रकाशन की तारीख और रसीद देखें। अपनी बुकिंग ID पास रखें।",
-      hg: "Tracking 📦: top bar mein Track Booking ya account menu mein My Bookings se har ad ka status, release date aur receipt dekhein. Apni booking ID paas rakhein.",
-      ta: "கண்காணிப்பு 📦: மேல் பட்டியில் உள்ள Track Booking அல்லது கணக்கு மெனுவில் உள்ள My Bookings மூலம் ஒவ்வொரு விளம்பரத்தின் நிலை, வெளியீட்டுத் தேதி, ரசீதைப் பார்க்கலாம். உங்கள் முன்பதிவு ஐடியை வைத்திருங்கள்.",
+      en: "Tracking 📦: open Track Booking in the top bar, enter your Booking ID (like INT-2026-123456) and the mobile number or email you gave when booking, then tap Track. You'll see the status (Confirmed or Payment Pending), release date and amount. A booking stays Payment Pending until it is paid from your wallet; you can pay it right there. Approved agencies also see their full booking list on the same page.",
+      ml: "ട്രാക്കിംഗ് 📦: ടോപ്പ് ബാറിലെ Track Booking തുറന്ന് നിങ്ങളുടെ Booking ID (ഉദാ: INT-2026-123456) യും ബുക്ക് ചെയ്തപ്പോൾ നൽകിയ മൊബൈൽ നമ്പറോ ഇമെയിലോ നൽകി Track ടാപ്പ് ചെയ്യൂ. സ്റ്റാറ്റസ് (Confirmed അല്ലെങ്കിൽ Payment Pending), റിലീസ് തീയതി, തുക എന്നിവ കാണാം. വാലറ്റിൽ നിന്ന് പണമടയ്ക്കുന്നതുവരെ ബുക്കിംഗ് Payment Pending ആയിരിക്കും, അവിടെത്തന്നെ അടയ്ക്കാം. അംഗീകൃത ഏജൻസികൾക്ക് അതേ പേജിൽ മുഴുവൻ ബുക്കിംഗ് ലിസ്റ്റും കാണാം.",
+      mg: "Tracking 📦: top bar-ile Track Booking thurannu ningalude Booking ID (udaa: INT-2026-123456) um book cheytha samayathu koduttha mobile number allenkil email-um koduthu Track tap cheyyoo. Status (Confirmed allenkil Payment Pending), release theeyathi, thuka ennivayum kaanaam. Wallet-il ninnu paisa adakkunnathuvare booking Payment Pending aayirikkum, avide thanne adakkaam. Approved agency-kalkku athe page-il muzhuvan booking list-um kaanaam.",
+      hi: "ट्रैकिंग 📦: टॉप बार में Track Booking खोलें, अपनी बुकिंग ID (जैसे INT-2026-123456) और बुकिंग के समय दिया मोबाइल नंबर या ईमेल डालकर Track दबाएँ। स्टेटस (Confirmed या Payment Pending), प्रकाशन की तारीख और राशि दिखेगी। वॉलेट से भुगतान होने तक बुकिंग Payment Pending रहती है, वहीं से भुगतान कर सकते हैं। अप्रूव्ड एजेंसियों को उसी पेज पर अपनी पूरी बुकिंग सूची भी दिखती है।",
+      hg: "Tracking 📦: top bar mein Track Booking kholein, apni Booking ID (jaise INT-2026-123456) aur booking ke time diya mobile number ya email daalkar Track dabayein. Status (Confirmed ya Payment Pending), release date aur amount dikhega. Wallet se payment hone tak booking Payment Pending rehti hai, wahin se pay kar sakte hain. Approved agencies ko usi page par apni poori booking list bhi dikhti hai.",
+      ta: "கண்காணிப்பு 📦: மேல் பட்டியில் உள்ள Track Booking-ஐத் திறந்து உங்கள் Booking ID (எ.கா. INT-2026-123456) மற்றும் முன்பதிவின்போது கொடுத்த மொபைல் எண் அல்லது மின்னஞ்சலை உள்ளிட்டு Track தட்டுங்கள். நிலை (Confirmed அல்லது Payment Pending), வெளியீட்டுத் தேதி, தொகை தெரியும். வாலெட்டில் இருந்து செலுத்தும் வரை முன்பதிவு Payment Pending ஆக இருக்கும், அங்கேயே செலுத்தலாம். அங்கீகரிக்கப்பட்ட முகவர்களுக்கு அதே பக்கத்தில் முழு முன்பதிவு பட்டியலும் தெரியும்.",
     }) },
   { id: "agency", keys: ["agency", "akshaya", "agent", "partner", "register as agency", "agency offer", "agency discount", "offer", "discount", "commission", "approval", "approved", "ഏജൻസി", "അക്ഷയ", "ഓഫർ", "ഡിസ്കൗണ്ട്", "agency register", "agency offer engane", "एजेंसी", "अक्षय", "ऑफर", "डिस्काउंट", "छूट", "முகவர்", "சலுகை", "தள்ளுபடி"],
     t: () => ({
@@ -224,6 +251,20 @@ const FALLBACK: Texts = {
   ta: "இதைப் பற்றி எனக்கு இன்னும் உறுதியாகத் தெரியவில்லை. வாலெட் மற்றும் விலைகள், இன்விடேஷன் & கிரீட்டிங் ஸ்டூடியோ, செய்தித்தாள் விளம்பர முன்பதிவு மற்றும் கண்காணிப்பு, முகவர் கணக்குகள் ஆகியவற்றில் உதவ முடியும். கீழே உள்ள கேள்விகளில் ஒன்றை முயலுங்கள், அல்லது WhatsApp-ல் எங்கள் குழுவுடன் பேசுங்கள்.",
 };
 
+/** Appended to every "needs a human" reply, in the user's own language and script, with the live support number. */
+const HUMAN_LINE: Record<Lang, (p: string) => string> = {
+  en: (p) => `This needs our support team. WhatsApp us on ${p} and we'll help you personally.`,
+  ml: (p) => `ഇതിന് ഞങ്ങളുടെ സപ്പോർട്ട് ടീമിന്റെ സഹായം വേണം. ${p} എന്ന നമ്പറിൽ WhatsApp ചെയ്യൂ.`,
+  mg: (p) => `Ithinu njangalude support team-inte sahayam venam. ${p} number-il WhatsApp cheyyoo.`,
+  hi: (p) => `इसके लिए हमारी सपोर्ट टीम की मदद चाहिए। ${p} पर WhatsApp करें।`,
+  hg: (p) => `Iske liye hamari support team ki madad chahiye. ${p} par WhatsApp karein.`,
+  ta: (p) => `இதற்கு எங்கள் ஆதரவுக் குழுவின் உதவி தேவை. ${p} எண்ணில் WhatsApp செய்யுங்கள்.`,
+};
+const withPhone = (t: string, c: GuideCtx, lang: Lang, human: boolean) => {
+  const phone = c.snap?.contact.phone ?? P1, base = t.split(P1).join(phone);
+  return human && !base.includes(phone) ? `${base}\n\n${(HUMAN_LINE[lang] ?? HUMAN_LINE.en)(phone)}` : base;
+};
+
 export interface GuideResult { text: string; human: boolean; id: string; lang: Lang; /** A strong keyword hit that has a reply written in the user's own language: safe to show instantly, no model call needed. */ confident: boolean; /** The reply is in the user's language (false only when we had to fall back to a localised "ask differently" note). */ localized: boolean }
 
 /** Best-scoring answer in the user's language and script. Longer keyword matches count more, so specific questions beat generic ones. */
@@ -243,8 +284,8 @@ export function guideAnswer(q: string, c: GuideCtx, forced?: Lang): GuideResult 
   }
   if (best) {
     const t = best.g.t(c), own = t[lang];
-    if (own) return { text: own, human: !!best.g.human, id: best.g.id, lang, confident: best.score >= 2 || best.g.id === "balance", localized: true };
-    return { text: FALLBACK[lang] ?? FALLBACK.en, human: true, id: `${best.g.id}-unlocalized`, lang, confident: false, localized: false };
+    if (own) return { text: withPhone((own + liveExtra(best.g.id, c, lang)).split(RATE_TOKEN).join(NO_RATE[lang]), c, lang, !!best.g.human), human: !!best.g.human, id: best.g.id, lang, confident: best.score >= 2 || best.g.id === "balance", localized: true };
+    return { text: withPhone(FALLBACK[lang] ?? FALLBACK.en, c, lang, true), human: true, id: `${best.g.id}-unlocalized`, lang, confident: false, localized: false };
   }
-  return { text: FALLBACK[lang] ?? FALLBACK.en, human: true, id: "fallback", lang, confident: false, localized: lang === "en" || lang in FALLBACK };
+  return { text: withPhone(FALLBACK[lang] ?? FALLBACK.en, c, lang, true), human: true, id: "fallback", lang, confident: false, localized: lang === "en" || lang in FALLBACK };
 }

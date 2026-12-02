@@ -35,7 +35,8 @@ export async function walletTransactions(admin: SupabaseClient, userId: string, 
  * Instant demo top-ups give free credit, so they're off in production unless WALLET_DEMO_TOPUP=true is set on purpose (until the payment gateway
  * webhook credits wallets instead). In development they're on unless WALLET_DEMO_TOPUP=false.
  */
-export const demoTopupEnabled = () => (process.env.WALLET_DEMO_TOPUP ? process.env.WALLET_DEMO_TOPUP === "true" : process.env.NODE_ENV !== "production");
+/** Free demo credit: only when WALLET_DEMO_TOPUP is exactly "true" AND this is not a production build. Unset, "false", or any other value keeps it off. */
+export const demoTopupEnabled = () => process.env.WALLET_DEMO_TOPUP === "true" && process.env.NODE_ENV !== "production";
 
 export interface UnlockResult { ok: boolean; code: "ok" | "already_unlocked" | "insufficient_funds" | "error"; balancePaise: number; txId: string | null }
 /** One-time premium unlock: wallet debit + unlock record in one transaction (wallet_unlock_template). */

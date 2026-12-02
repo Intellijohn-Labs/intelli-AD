@@ -90,6 +90,12 @@ export async function proxy(request: NextRequest) {
   }
   if (onLogin) return response;
 
+  // Admin APIs: defence in depth. Every /api/admin handler also verifies the admin role itself (requireAdmin / adminGate).
+  if (pathname === "/api/admin" || pathname.startsWith("/api/admin/")) {
+    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+    if (!session.admin) return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
+
   // The partner area is for approved partners only. Pending ones are sent to the notice; the rest to partner sign-in.
   if (inAgency && !session?.agency) {
     const to = new URL("/login", request.url);

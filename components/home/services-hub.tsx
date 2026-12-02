@@ -3,6 +3,7 @@
 import { ArrowRight, Calculator, ChevronDown, Clock, MapPin, Newspaper } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { newspapers } from "@/data/newspapers";
 import { useI18n } from "@/context/language-context";
 import { flagshipEdition } from "@/lib/pricing";
 import { usePublication } from "@/lib/publication";
@@ -39,8 +40,8 @@ const SERVICES: Service[] = [
 ];
 
 const STATS = [
-  { icon: Newspaper, value: "10+", label: "Leading Dailies", note: "Manorama, Mathrubhumi, Deshabhimani, Madhyamam…" },
-  { icon: MapPin, value: "14", label: "District Editions", note: "All Kerala regional pulls" },
+  { icon: Newspaper, value: String(newspapers.length), label: "Live Publications", note: "Manorama, Mathrubhumi, Deshabhimani, Madhyamam…" },
+  { icon: MapPin, value: String(newspapers.reduce((n, p) => n + p.editions.length, 0)), label: "Editions", note: "City and district editions across them" },
   { icon: Calculator, value: "Instant", label: "Rate Engine", note: "Transparent official tariff calculations" },
   { icon: Clock, value: "Same-Day", label: "Cutoff Support", note: "Guaranteed next-morning publishing" },
 ];
