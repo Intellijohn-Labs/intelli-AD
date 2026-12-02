@@ -69,32 +69,37 @@ export function AiRoboAssistant() {
     void loadSnap().then((sn) => { if (!off) setMsgs((m) => (m.length ? m : [{ id: seq.current++, from: "bot", text: GUIDE_GREETING(sn?.user?.balancePaise != null ? formatPaise(sn.user.balancePaise) : null) }])); });
     return () => { off = true; };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [msgs, thinking]);
+  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [msgs, thinking]); // scrolls as soon as the typing bubble appears and again for the reply
   useEffect(() => { if (!open) return; const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc); }, [open]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   // Mirror the user's language and script: instant built-in answers for common questions, the model (/api/assistant) for everything else, and the
   // built-in knowledge base again if the model is unavailable.
   const ask = async (q: string) => {
-    const text = q.trim(); if (!text || thinking || busy.current) return;
-    busy.current = true; const t0 = Date.now();
+    const text = q.trim(); if (!text || busy.current) return;
+    busy.current = true; // typing starts first, for typed input and quick chips alike, before any local or server answer is computed
     const history = msgs.slice(-6).map((m) => ({ from: m.from, text: m.text.slice(0, 600) }));
     setMsgs((m) => [...m, { id: seq.current++, from: "me", text }]); setInput(""); setThinking(true);
-    // Fresh live snapshot for every question (also for signed-out visitors): nothing is remembered from an earlier answer.
-    const sn = (await loadSnap()) ?? null;
-    const ctx = { signedIn: !!sn?.user, balancePaise: sn?.user?.balancePaise ?? null, imagePaise: sn?.pricing?.imagePaise ?? null, videoPaise: sn?.pricing?.videoPaise ?? null, unlockPaise: sn?.pricing?.unlockPaise ?? null, snap: sn };
-    const local = guideAnswer(text, ctx);
-    let reply = local.text, human = local.human;
-    if (!(local.confident && local.localized)) {
-      try {
-        const res = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, history }), signal: AbortSignal.timeout(14000) });
-        const j = (await res.json().catch(() => ({}))) as { reply?: string; human?: boolean };
-        if (res.ok && j.reply) { reply = j.reply; human = !!j.human; }
-      } catch { /* offline or slow: the built-in reply stands */ }
-    }
-    const wait = 1000 - (Date.now() - t0); // keep the typing dots up for a natural ~1 s minimum
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    setThinking(false); busy.current = false; setMsgs((m) => [...m, { id: seq.current++, from: "bot", text: reply, human, phone: sn?.contact.phone }]);
+    const minDelay = new Promise<void>((r) => setTimeout(r, 1100)); // the typing bubble always shows for at least 1.1 s
+    const answer = async () => {
+      // Fresh live snapshot for every question (also for signed-out visitors): nothing is remembered from an earlier answer.
+      const sn = (await loadSnap()) ?? null;
+      const ctx = { signedIn: !!sn?.user, balancePaise: sn?.user?.balancePaise ?? null, imagePaise: sn?.pricing?.imagePaise ?? null, videoPaise: sn?.pricing?.videoPaise ?? null, unlockPaise: sn?.pricing?.unlockPaise ?? null, snap: sn };
+      const local = guideAnswer(text, ctx);
+      let reply = local.text, human = local.human;
+      if (!(local.confident && local.localized)) {
+        try {
+          const res = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, history }), signal: AbortSignal.timeout(14000) });
+          const j = (await res.json().catch(() => ({}))) as { reply?: string; human?: boolean };
+          if (res.ok && j.reply) { reply = j.reply; human = !!j.human; }
+        } catch { /* offline or slow: the built-in reply stands */ }
+      }
+      return { reply, human, phone: sn?.contact.phone };
+    };
+    try {
+      const [r] = await Promise.all([answer(), minDelay]);
+      setMsgs((m) => [...m, { id: seq.current++, from: "bot", text: r.reply, human: r.human, phone: r.phone }]);
+    } finally { setThinking(false); busy.current = false; }
   };
 
   if (hidden) return null;
@@ -128,7 +133,7 @@ export function AiRoboAssistant() {
                 {m.human && <a href={m.phone ? `https://wa.me/${m.phone.replace(/\D/g, "")}?text=${encodeURIComponent("Hello, I need help with AI Ad Manager.")}` : waLink()} target="_blank" rel="noopener noreferrer" data-robo-human className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-xs font-extrabold text-[#06371a] hover:brightness-95"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Chat on WhatsApp</a>}
               </div>
             ))}
-            {thinking && <div className="flex items-center gap-2" role="status" aria-label="Robo is typing"><span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0A0B0D]"><RoboBot mood="thinking" talk size={20} shadow={false} className="rb-pearl" /></span><div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-slate-100 px-3 py-3 dark:bg-white/10"><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /><span className="robo-dot h-1.5 w-1.5 rounded-full bg-slate-500" /></div></div>}
+            {thinking && <div className="flex items-end gap-2" role="status" aria-label="Robo is typing"><span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0A0B0D]"><RoboBot mood="thinking" talk size={20} shadow={false} className="rb-pearl" /></span><div className="flex min-h-9 items-center gap-2 rounded-2xl rounded-bl-sm bg-slate-100 px-3 py-2 dark:bg-white/10"><span className="flex items-center gap-1" aria-hidden="true">{[0, 1, 2].map((n) => <span key={n} className="inline-block h-2 w-2 rounded-full bg-slate-600 dark:bg-slate-300" style={{ animation: "robo-dots 1s infinite", animationDelay: `${n * 0.15}s` }} />)}</span><span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Typing…</span></div></div>}
           </div>
           <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Quick questions">
             {GUIDE_CHIPS.map((c) => <button key={c.label} type="button" onClick={() => ask(c.q)} disabled={thinking} className="no-touch min-h-11 shrink-0 rounded-full border border-slate-300 px-3 text-xs font-bold whitespace-nowrap text-slate-800 hover:border-[#D12014] hover:text-[#D12014] disabled:opacity-50 dark:border-slate-600 dark:text-slate-100">{c.label}</button>)}
