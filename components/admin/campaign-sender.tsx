@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
-import { CAMPAIGN_ACCEPT, CAMPAIGN_MEDIA, csvCell, DEFAULT_CAMPAIGN_TEMPLATE, DEFAULT_DESIGN, MAX_CAMPAIGN_BYTES, needsRender, LOGO_MAX_BYTES, type LayerPatch, type PosterDesign } from "@/lib/campaign";
+import { type SendDiag, CAMPAIGN_ACCEPT, CAMPAIGN_MEDIA, csvCell, DEFAULT_CAMPAIGN_TEMPLATE, DEFAULT_DESIGN, MAX_CAMPAIGN_BYTES, needsRender, LOGO_MAX_BYTES, type LayerPatch, type PosterDesign } from "@/lib/campaign";
 import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { createClient } from "@/lib/supabase/client";
 import { CampaignRecipients, viewStatus, type CampaignRow } from "./campaign-recipients";
@@ -122,27 +122,27 @@ export function CampaignSender() {
   const post = async (payload: Record<string, unknown>) => {
     const res = await fetch("/api/admin/campaigns/dispatch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const j = await res.json().catch(() => ({}));
-    return { ok: res.ok && j.ok !== false, status: res.status, error: String(j.error ?? `HTTP ${res.status}`), path: j.path as string | undefined };
+    return { ok: res.ok && j.ok !== false, status: res.status, error: String(j.error ?? `HTTP ${res.status}`), diag: ((j.diag as SendDiag | undefined) ?? { httpStatus: res.status, message: String(j.error ?? `HTTP ${res.status}`) }), path: j.path as string | undefined };
   };
   /** One recipient: Generating… (draws their name / footer on the poster) then Sending… (the template message). Returns false on an error that affects every message. */
   async function sendOne(r: CampaignRow, path: string): Promise<boolean> {
     const base = { phone: r.phone, name: r.name.trim(), place: r.place.trim(), templateName: template.trim(), ...(bodyVar ? { caption } : {}) };
-    const fail = (error: string, status: number) => { patch(r.id, { status: "failed", error, at: new Date().toISOString() }); return ![401, 403, 503].includes(status); };
+    const fail = (error: string, status: number, diag?: SendDiag) => { patch(r.id, { status: "failed", error, diag, at: new Date().toISOString() }); return ![401, 403, 503].includes(status); };
     try {
       let use = path;
       if (needsRender(design, r.name, r.place)) {
-        patch(r.id, { status: "generating", error: undefined });
+        patch(r.id, { status: "generating", error: undefined, diag: undefined });
         const g = await post({ ...base, step: "render", mediaPath: path, design: { ...design, width: dims.w, height: dims.h } });
-        if (!g.ok || !g.path) return fail(g.error, g.status);
+        if (!g.ok || !g.path) return fail(g.error, g.status, g.diag);
         use = g.path;
       }
-      patch(r.id, { status: "sending", error: undefined });
+      patch(r.id, { status: "sending", error: undefined, diag: undefined });
       const d = await post({ ...base, step: "send", mediaPath: use });
-      if (!d.ok) return fail(d.error, d.status);
-      patch(r.id, { status: "sent", error: undefined, at: new Date().toISOString() });
+      if (!d.ok) return fail(d.error, d.status, d.diag);
+      patch(r.id, { status: "sent", error: undefined, diag: undefined, at: new Date().toISOString() });
       return true;
     } catch {
-      return fail("Network error", 0);
+      return fail("Network error: the request didn't reach the server", 0, { title: "Network error", message: "The request didn't reach the server" });
     }
   }
   /** Sends the given rows one after another (3 to 6 s apart); a single row goes out immediately. */
@@ -169,8 +169,8 @@ export function CampaignSender() {
     void sendRows(list);
   }
   function downloadReport() {
-    const head = "Name,Place,Phone,Status,Error,Time";
-    const body = rows.map((r) => [csvCell(r.name), csvCell(r.place), csvCell(r.phone), viewStatus(r), csvCell(r.error ?? ""), r.at ?? ""].join(","));
+    const head = "Name,Place,Phone,Status,Error,HTTP status,Error code,Error title,Error message,Error details,fbtrace_id,Time";
+    const body = rows.map((r) => [csvCell(r.name), csvCell(r.place), csvCell(r.phone), viewStatus(r), csvCell(r.error ?? ""), r.diag?.httpStatus ?? "", csvCell(String(r.diag?.code ?? "")), csvCell(r.diag?.title ?? ""), csvCell(r.diag?.message ?? ""), csvCell(r.diag?.details ?? ""), csvCell(r.diag?.fbtraceId ?? ""), r.at ?? ""].join(","));
     const url = URL.createObjectURL(new Blob([[head, ...body].join("\n")], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = `whatsapp-campaign-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);

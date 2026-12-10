@@ -4,12 +4,12 @@ import { Download, Eye, FileUp, Loader2, Plus, Send, Trash2, Upload } from "luci
 import { useRef, useState } from "react";
 import { Input, Textarea } from "@/components/ui/field";
 import { usePopup, useToast } from "@/components/ui/toast";
-import { indianMobile, MAX_RECIPIENTS, SAMPLE_CAMPAIGN_CSV } from "@/lib/campaign";
+import { indianMobile, MAX_RECIPIENTS, SAMPLE_CAMPAIGN_CSV, type SendDiag } from "@/lib/campaign";
 import { cn } from "@/lib/utils";
 import { guestsFromCsv, newId, parseGuests, type Guest } from "@/lib/wedding";
 
 export type RowStatus = "pending" | "generating" | "sending" | "sent" | "failed";
-export interface CampaignRow { id: string; name: string; place: string; phone: string; status: RowStatus; error?: string; at?: string }
+export interface CampaignRow { id: string; name: string; place: string; phone: string; status: RowStatus; error?: string; /** Structured Waau / Meta error fields when a send failed. */ diag?: SendDiag; at?: string }
 
 /** What the status pill shows: pending rows are "Ready" (valid number) or "Invalid number". */
 export function viewStatus(r: CampaignRow): "ready" | "invalid" | Exclude<RowStatus, "pending"> {
@@ -95,7 +95,8 @@ export function CampaignRecipients({ rows, onChange, busy, canSend, onSend, onPr
       </>
     );
   };
-  const pill = (r: CampaignRow) => { const v = viewStatus(r); return <><span className={cn("inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap", TONE[v])}>{LABEL[v]}</span>{r.error && <p className="mt-0.5 max-w-[14rem] text-[11px] break-words text-red-700 dark:text-red-300">{r.error}</p>}</>; };
+  const diagRows = (d: SendDiag) => ([["HTTP status", d.httpStatus], ["Error code", d.code], ["Subcode", d.subcode], ["Title", d.title], ["Message", d.message], ["Details", d.details], ["fbtrace_id", d.fbtraceId], ["Response", d.raw]] as const).filter(([, v]) => v !== undefined && v !== "");
+  const pill = (r: CampaignRow) => { const v = viewStatus(r); const rows2 = r.diag ? diagRows(r.diag) : []; return <><span className={cn("inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap", TONE[v])}>{LABEL[v]}</span>{r.error && <p className="mt-0.5 max-w-[18rem] text-[11px] break-words text-red-700 dark:text-red-300">{r.error}</p>}{rows2.length > 1 && <details className="mt-0.5 max-w-[18rem] text-[11px] text-slate-700 dark:text-slate-200"><summary className="cursor-pointer font-semibold">Error details</summary><dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">{rows2.map(([k, val]) => <div key={k} className="contents"><dt className="font-semibold">{k}</dt><dd className="break-words">{String(val)}</dd></div>)}</dl></details>}</>; };
   const edit = (r: CampaignRow, i: number) => ({
     name: <Input aria-label={`Recipient ${i + 1} name`} className="py-1.5" value={r.name} maxLength={80} onChange={(e) => patch(r.id, { name: e.target.value })} />,
     place: <Input aria-label={`Recipient ${i + 1} place`} className="py-1.5" value={r.place} maxLength={80} onChange={(e) => patch(r.id, { place: e.target.value })} />,

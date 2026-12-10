@@ -226,3 +226,12 @@ export function logoCss(l: LogoLayer, u: (refPx: number) => string) {
     img: { width: u(inner), height: u(circle ? inner : inner / (l.aspect || 1)), objectFit: circle ? "cover" : "contain" } as Record<string, string | number>,
   };
 }
+
+/** What Waau / Meta said when a send failed, as structured fields (all optional: only what the response contained). */
+export interface SendDiag { httpStatus?: number; code?: number | string; subcode?: number | string; title?: string; message?: string; details?: string; fbtraceId?: string; raw?: string }
+/** One readable line from the diagnostics, e.g. "HTTP 400 · #131053 Media upload error: Unsupported image (fbtrace_id A1b2)". */
+export function diagSummary(d: SendDiag): string {
+  const head = [d.httpStatus ? `HTTP ${d.httpStatus}` : "", d.code != null ? `#${d.code}` : ""].filter(Boolean).join(" ");
+  const what = [d.title, d.message && d.message !== d.title ? d.message : ""].filter(Boolean).join(": ");
+  return [head, what || d.raw, d.details && d.details !== d.message ? `(${d.details})` : "", d.fbtraceId ? `[fbtrace_id ${d.fbtraceId}]` : ""].filter(Boolean).join(" · ").slice(0, 600);
+}

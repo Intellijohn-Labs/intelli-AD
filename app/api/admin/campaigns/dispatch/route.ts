@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { FONT_KEYS, bodyVariable, CAMPAIGN_IMAGE_PATH, CAMPAIGN_LOGO_PATH, indianMobile, needsRender } from "@/lib/campaign";
-import { renderPersonalizedPoster } from "@/lib/campaign-poster";
+import { renderPersonalizedPoster, toLightJpeg } from "@/lib/campaign-poster";
 import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { adminGate, NO_STORE } from "@/lib/custom-templates-server";
 import { sendWhatsAppTemplateCampaign } from "@/lib/invitation-delivery";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-const fail = (status: number, error: string) => NextResponse.json({ error }, { status, headers: NO_STORE });
+const fail = (status: number, error: string) => NextResponse.json({ ok: false, error, diag: { httpStatus: status, message: error } }, { status, headers: NO_STORE });
 
 const layer = z.object({
   enabled: z.boolean(), text: z.string().max(120), x: z.number().min(0).max(100), y: z.number().min(0).max(100), size: z.number().min(12).max(64),
@@ -57,11 +57,20 @@ export async function POST(req: Request) {
   // Step 1 (browser shows "Generating…"): draw this recipient's name / footer on the poster and hand back its storage path.
   if (b.step === "render") {
     if (b.mediaPath.includes("/personalized/")) return fail(400, "Render from the uploaded poster, not a rendered copy.");
-    if (!b.design || !needsRender(b.design, b.name, b.place)) return NextResponse.json({ ok: true, path: b.mediaPath }, { headers: NO_STORE }); // nothing to print: the base poster is used
+    const printable = !!b.design && needsRender(b.design, b.name, b.place);
     try {
       const src = await fetch(bucket.getPublicUrl(b.mediaPath).data.publicUrl, { signal: AbortSignal.timeout(15_000) });
       const mime = src.headers.get("content-type")?.split(";")[0] ?? "image/png";
       if (!src.ok || !mime.startsWith("image/")) return fail(502, "Couldn't read the uploaded poster.");
+      if (!printable || !b.design) {
+        // Nothing to print: the uploaded poster goes out as is, unless it is too big for Meta's 5 MB header limit, in which case a light JPEG copy is sent.
+        const bytes = Buffer.from(await src.arrayBuffer());
+        if (bytes.length <= 4 * 1024 * 1024 && mime !== "image/webp") return NextResponse.json({ ok: true, path: b.mediaPath }, { headers: NO_STORE });
+        const small = await toLightJpeg(bytes), p = `campaigns/personalized/${crypto.randomUUID()}.jpg`;
+        const u = await bucket.upload(p, small, { contentType: "image/jpeg", upsert: false });
+        if (u.error) return fail(502, "Couldn't store the optimised poster.");
+        return NextResponse.json({ ok: true, path: p }, { headers: NO_STORE });
+      }
       const { width, height, ...design } = b.design;
       let logoFile: { data: Buffer; mime: string } | undefined;
       if (design.logo.enabled && design.logo.path) {
@@ -70,9 +79,9 @@ export async function POST(req: Request) {
         const ext = design.logo.path.split(".").pop();
         logoFile = { data: Buffer.from(await dl.data.arrayBuffer()), mime: ext === "jpg" ? "image/jpeg" : `image/${ext}` };
       }
-      const png = await renderPersonalizedPoster({ poster: Buffer.from(await src.arrayBuffer()), mime, width, height, name: b.name, place: b.place, design, logo: logoFile });
-      const path = `campaigns/personalized/${crypto.randomUUID()}.png`;
-      const up = await bucket.upload(path, png, { contentType: "image/png", upsert: false });
+      const jpg = await renderPersonalizedPoster({ poster: Buffer.from(await src.arrayBuffer()), mime, width, height, name: b.name, place: b.place, design, logo: logoFile });
+      const path = `campaigns/personalized/${crypto.randomUUID()}.jpg`;
+      const up = await bucket.upload(path, jpg, { contentType: "image/jpeg", upsert: false });
       if (up.error) return fail(502, "Couldn't store the personalised poster.");
       return NextResponse.json({ ok: true, path }, { headers: NO_STORE });
     } catch (e) {
@@ -84,6 +93,6 @@ export async function POST(req: Request) {
   // Step 2 ("Sending…"): send the approved template with that poster as its image header.
   const bodyText = b.caption ? bodyVariable(b.caption, b.name, b.place) : undefined;
   const r = await sendWhatsAppTemplateCampaign({ to, imageUrl: bucket.getPublicUrl(b.mediaPath).data.publicUrl, templateName: b.templateName, bodyText });
-  if (!r.ok) return NextResponse.json({ ok: false, error: r.error.slice(0, 200) }, { status: r.status === 503 ? 503 : 502, headers: NO_STORE });
+  if (!r.ok) return NextResponse.json({ ok: false, error: r.error, diag: r.diag ?? { message: r.error } }, { status: r.status === 503 ? 503 : 502, headers: NO_STORE });
   return NextResponse.json({ ok: true, ref: r.ref }, { headers: NO_STORE });
 }

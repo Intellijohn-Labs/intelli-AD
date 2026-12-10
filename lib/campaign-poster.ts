@@ -1,6 +1,19 @@
 import { ImageResponse } from "next/og";
+import sharp from "sharp";
 import { createElement as h, type ReactElement } from "react";
 import { FONTS, snapWeight, layerCss, layerText, logoCss, REF_WIDTH, type PosterDesign, type PosterLayer } from "./campaign";
+
+/** Meta's media header limit is 5 MB; aim for well under 800 KB so it downloads fast and never times out. */
+const JPEG_TARGET = 800 * 1024;
+const JPEG_MAX_SIDE = 1600;
+
+/** Flattens onto white and encodes a lightweight JPEG (quality 88, longest side at most 1600 px), lowering the quality only if it is still over the size target. */
+export async function toLightJpeg(img: Buffer): Promise<Buffer> {
+  const base = sharp(img).rotate().flatten({ background: "#ffffff" }).resize({ width: JPEG_MAX_SIDE, height: JPEG_MAX_SIDE, fit: "inside", withoutEnlargement: true });
+  let out = await base.clone().jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+  for (const q of [80, 72, 64]) { if (out.length <= JPEG_TARGET) break; out = await base.clone().jpeg({ quality: q, mozjpeg: true }).toBuffer(); }
+  return out;
+}
 
 /** Output width cap: keeps the PNG small enough for WhatsApp (5 MB image limit). */
 const MAX_W = 1080;
@@ -26,7 +39,7 @@ async function loadFont(family: string, weight: number, text: string): Promise<F
 }
 
 /**
- * Renders the poster with the "To: {name}" and Footer layers printed on it (PNG, at most 1080 px wide) using next/og (Satori).
+ * Renders the poster with the "To: {name}", Footer and logo layers printed on it, then encodes a lightweight JPEG (the render is at most 1080 px wide) using next/og (Satori).
  * Position, size, colour, font, backdrop and effect come from the same `layerCss` the browser preview uses, so the two match.
  * The poster is passed in as bytes (embedded as a data URI). Indian-script text gets the matching Noto Sans font at render time.
  */
@@ -77,5 +90,5 @@ export async function renderPersonalizedPoster(p: { poster: Buffer; mime: string
     h("img", { src: `data:${p.mime};base64,${p.poster.toString("base64")}`, width: w, height: hgt, style: { position: "absolute", left: 0, top: 0, width: w, height: hgt, objectFit: "cover" } }),
     h("div", { style: { position: "absolute", left: 0, top: 0, width: w, height: hgt, display: "flex" } }, ...nodes));
   const res = new ImageResponse(tree, { width: w, height: hgt, fonts: fonts.length ? fonts : undefined });
-  return Buffer.from(await res.arrayBuffer());
+  return toLightJpeg(Buffer.from(await res.arrayBuffer()));
 }

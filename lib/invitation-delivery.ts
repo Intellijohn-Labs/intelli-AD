@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { diagSummary, type SendDiag } from "./campaign";
 import { COOLDOWN_WINDOW_MS, cooldownUntil } from "./invitation-cooldown";
 
 /**
@@ -33,7 +34,7 @@ export async function sendViaWaau(p: { to: string; message: string; mediaUrl: st
  * POSTs the exact Meta payload to WAAU_CAMPAIGN_API_URL (falling back to WAAU_API_URL) with `Authorization: Bearer WAAU_API_KEY`.
  * Separate from sendViaWaau, which the Invitation / Greeting studio keeps using unchanged.
  */
-export async function sendWhatsAppTemplateCampaign(p: { to: string; imageUrl: string; templateName?: string; language?: string; /** Text for body variable {{1}}; omitted from the payload when empty. */ bodyText?: string }): Promise<{ ok: true; ref: string | null } | { ok: false; error: string; status?: number }> {
+export async function sendWhatsAppTemplateCampaign(p: { to: string; imageUrl: string; templateName?: string; language?: string; /** Text for body variable {{1}}; omitted from the payload when empty. */ bodyText?: string }): Promise<{ ok: true; ref: string | null } | { ok: false; error: string; status?: number; diag?: SendDiag }> {
   const url = process.env.WAAU_CAMPAIGN_API_URL || process.env.WAAU_API_URL, key = process.env.WAAU_API_KEY;
   if (!url || !key) return { ok: false, error: "not-configured", status: 503 };
   const name = p.templateName || process.env.WAAU_CAMPAIGN_TEMPLATE_NAME || "adtest";
@@ -51,12 +52,23 @@ export async function sendWhatsAppTemplateCampaign(p: { to: string; imageUrl: st
     const raw = await res.text().catch(() => "");
     let j: Record<string, unknown> | null = null;
     try { j = JSON.parse(raw); } catch { /* non-JSON */ }
-    const metaErr = (j?.error as { message?: string } | undefined)?.message;
-    if (!res.ok || metaErr) return { ok: false, error: `Waau ${res.status}: ${(metaErr ?? raw).slice(0, 200)}`, status: res.status };
+    // Meta: { error: { message, type, code, error_subcode, fbtrace_id, error_data: { details } } }; status-style: { errors: [{ code, title, message, error_data: { details } }] }.
+    const e = (j?.error && typeof j.error === "object" ? j.error : Array.isArray(j?.errors) ? (j.errors as unknown[])[0] : null) as Record<string, unknown> | null;
+    if (!res.ok || e) {
+      const ed = e?.error_data as Record<string, unknown> | undefined;
+      const diag: SendDiag = {
+        httpStatus: res.status, code: (e?.code as number | string | undefined), subcode: (e?.error_subcode as number | string | undefined),
+        title: (e?.title ?? e?.error_user_title ?? e?.type) as string | undefined, message: (e?.message ?? e?.error_user_msg ?? (typeof j?.message === "string" ? j.message : undefined)) as string | undefined,
+        details: (ed?.details ?? ed?.detail) as string | undefined, fbtraceId: (e?.fbtrace_id ?? j?.fbtrace_id) as string | undefined,
+        ...(!e && raw ? { raw: raw.slice(0, 300) } : {}),
+      };
+      return { ok: false, error: diagSummary(diag), status: res.status, diag };
+    }
     const msgs = j?.messages as { id?: string }[] | undefined;
     return { ok: true, ref: String(msgs?.[0]?.id ?? j?.id ?? j?.message_id ?? "") || null };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Waau request failed" };
+    const message = e instanceof Error ? e.message : "Waau request failed";
+    return { ok: false, error: `Could not reach Waau: ${message}`, diag: { title: "Could not reach Waau", message } };
   }
 }
 
