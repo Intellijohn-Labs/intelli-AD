@@ -1,5 +1,5 @@
 import { IdlePrefetch, PrefetchOnIntent } from "@/components/admin/hub-prefetch";
-import { ArrowRight, Handshake, ImageIcon, WalletCards, Mails, Megaphone, Monitor, Newspaper, Radio, ReceiptText, Sparkles, SignpostBig, UsersRound } from "lucide-react";
+import { ArrowRight, Handshake, ImageIcon, WalletCards, Mails, Megaphone, MessageCircle, Monitor, Newspaper, Radio, ReceiptText, Sparkles, SignpostBig, UsersRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { newspapers } from "@/data/newspapers";
@@ -35,6 +35,7 @@ export default async function AdminOverview() {
     { title: "Admin Users", desc: "Manage admin accounts, roles and access permissions.", icon: <UsersRound className="h-6 w-6" />, href: "/admin/admins", badge: "Access", tone: "bg-[#1D4ED8]", cta: "Manage users" },
     { title: "Studio Pricing & Wallets", desc: "Set card, video and premium-unlock prices, and view or credit user wallets.", icon: <WalletCards className="h-6 w-6" />, href: "/admin/wallets", prefetch: ["/api/admin/pricing", "/api/admin/wallets"], badge: c.wallets != null ? `Wallets · ${c.wallets}` : "Wallets", tone: "bg-[#0E7490]", cta: "Manage pricing" },
     { title: "Agencies & Offers", desc: "Approve agency sign-ups, set the default offer % and each agency's own offer % on their bills.", icon: <Handshake className="h-6 w-6" />, href: "/admin/agencies", prefetch: ["/api/admin/agencies"], badge: c.pendingAgencies != null ? (c.pendingAgencies > 0 ? `${c.pendingAgencies} pending approval` : "Offers · none pending") : "Offers", tone: "bg-[#BE185D]", cta: "Manage agencies" },
+    { title: "WhatsApp Campaigns", desc: "Send a poster or promo video with your ad copy to a bulk list of WhatsApp numbers, with live delivery tracking. Admin-only, no wallet charge.", icon: <MessageCircle className="h-6 w-6" />, href: "/admin/campaigns", badge: "Bulk Poster", tone: "bg-[#15803D]", cta: "Open campaigns" },
     { title: "AI Settings", desc: "Configure the AI keys and models behind wording, quotes and artwork generation.", icon: <Sparkles className="h-6 w-6" />, href: "/admin/settings/ai", badge: "AI", tone: "bg-[#6D28D9]", cta: "Open AI settings" },
   ];
   const soon: Soon[] = [

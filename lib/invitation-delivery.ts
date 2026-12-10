@@ -8,14 +8,14 @@ import { COOLDOWN_WINDOW_MS, cooldownUntil } from "./invitation-cooldown";
  * `Authorization: Bearer <key>`: { to, message, media: { url, type, filename }, reference }.
  * If your Waau Panel plan expects different field names, only this function needs to change.
  */
-async function sendViaWaau(p: { to: string; message: string; mediaUrl: string; mediaType: "image" | "gif" | "video"; filename: string; reference: string }): Promise<{ ok: true; ref: string | null } | { ok: false; error: string }> {
+export async function sendViaWaau(p: { to: string; message: string; mediaUrl: string; mediaType: "image" | "gif" | "video"; filename: string; reference: string }): Promise<{ ok: true; ref: string | null } | { ok: false; error: string }> {
   const url = process.env.WAAU_API_URL, key = process.env.WAAU_API_KEY;
   if (!url || !key) return { ok: false, error: "not-configured" };
   try {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ to: p.to, message: p.message, media: { url: p.mediaUrl, type: p.mediaType, filename: p.filename }, reference: p.reference }),
+      body: JSON.stringify({ to: p.to, message: p.message, ...(p.mediaUrl ? { media: { url: p.mediaUrl, type: p.mediaType, filename: p.filename } } : {}), reference: p.reference }),
       signal: AbortSignal.timeout(20_000),
     });
     const raw = await res.text().catch(() => "");

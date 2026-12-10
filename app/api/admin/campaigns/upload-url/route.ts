@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { CAMPAIGN_MEDIA, MAX_CAMPAIGN_BYTES } from "@/lib/campaign";
+import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
+import { adminGate, NO_STORE } from "@/lib/custom-templates-server";
+
+export const dynamic = "force-dynamic";
+const body = z.object({ contentType: z.string().refine((t) => t in CAMPAIGN_MEDIA, "Use PNG, JPG, WEBP or MP4."), size: z.number().int().positive().max(MAX_CAMPAIGN_BYTES, "Files can be up to 16 MB.") });
+
+/** Admin only: a one-time signed upload URL for a campaign poster / video (stored under campaigns/ in the public template bucket so WhatsApp can fetch it). */
+export async function POST(req: Request) {
+  const g = await adminGate(req);
+  if ("error" in g) return g.error;
+  const parsed = body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request." }, { status: 400, headers: NO_STORE });
+  const path = `campaigns/${crypto.randomUUID()}.${CAMPAIGN_MEDIA[parsed.data.contentType].ext}`;
+  const { data, error } = await g.admin.storage.from(TEMPLATE_BUCKET).createSignedUploadUrl(path);
+  if (error || !data) {
+    console.error("[admin/campaigns/upload-url]", error?.message);
+    return NextResponse.json({ error: "Couldn't prepare the upload. Run supabase/custom_templates.sql (it creates the company-templates bucket)." }, { status: 502, headers: NO_STORE });
+  }
+  return NextResponse.json({ path, token: data.token }, { headers: NO_STORE });
+}
