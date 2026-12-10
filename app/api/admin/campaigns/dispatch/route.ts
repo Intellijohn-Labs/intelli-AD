@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { FONT_KEYS, bodyVariable, CAMPAIGN_IMAGE_PATH, indianMobile, needsRender } from "@/lib/campaign";
+import { FONT_KEYS, bodyVariable, CAMPAIGN_IMAGE_PATH, CAMPAIGN_LOGO_PATH, indianMobile, needsRender } from "@/lib/campaign";
 import { renderPersonalizedPoster } from "@/lib/campaign-poster";
 import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { adminGate, NO_STORE } from "@/lib/custom-templates-server";
@@ -16,6 +16,11 @@ const layer = z.object({
   showPlace: z.boolean().default(true), pill: z.boolean(), shadow: z.boolean().default(true), pillColor: z.string().regex(/^#[0-9a-fA-F]{6}$/), pillOpacity: z.number().min(10).max(100),
 });
 
+const logo = z.object({
+  enabled: z.boolean(), path: z.string().refine((v) => v === "" || CAMPAIGN_LOGO_PATH.test(v), "Invalid logo."), x: z.number().min(0).max(100), y: z.number().min(0).max(100),
+  width: z.number().min(6).max(45), opacity: z.number().min(20).max(100), frame: z.enum(["none", "white", "dark"]), radius: z.enum(["square", "rounded", "circle"]), aspect: z.number().min(0.05).max(20),
+});
+
 const body = z.object({
   phone: z.string().trim().max(32),
   name: z.string().trim().max(80).default(""),
@@ -26,7 +31,7 @@ const body = z.object({
   /** Optional admin override of the approved Meta template (defaults to WAAU_CAMPAIGN_TEMPLATE_NAME, then "adtest"). */
   templateName: z.string().trim().regex(/^[a-z0-9_]{1,100}$/, "Template names use lowercase letters, digits and underscores.").optional(),
   /** The poster designer: the "To: {name}" and Footer layers, plus the uploaded poster's pixel size (for the aspect ratio). */
-  design: z.object({ to: layer, footer: layer, width: z.number().int().min(100).max(8000), height: z.number().int().min(100).max(8000) }).optional(),
+  design: z.object({ to: layer, footer: layer, logo, width: z.number().int().min(100).max(8000), height: z.number().int().min(100).max(8000) }).optional(),
   /** Send the caption as the template's body variable {{1}} (only for templates that have one). */
   caption: z.string().trim().max(1000).optional(),
 });
@@ -58,7 +63,14 @@ export async function POST(req: Request) {
       const mime = src.headers.get("content-type")?.split(";")[0] ?? "image/png";
       if (!src.ok || !mime.startsWith("image/")) return fail(502, "Couldn't read the uploaded poster.");
       const { width, height, ...design } = b.design;
-      const png = await renderPersonalizedPoster({ poster: Buffer.from(await src.arrayBuffer()), mime, width, height, name: b.name, place: b.place, design });
+      let logoFile: { data: Buffer; mime: string } | undefined;
+      if (design.logo.enabled && design.logo.path) {
+        const dl = await bucket.download(design.logo.path);
+        if (dl.error || !dl.data) return fail(502, "Couldn't read the uploaded logo.");
+        const ext = design.logo.path.split(".").pop();
+        logoFile = { data: Buffer.from(await dl.data.arrayBuffer()), mime: ext === "jpg" ? "image/jpeg" : `image/${ext}` };
+      }
+      const png = await renderPersonalizedPoster({ poster: Buffer.from(await src.arrayBuffer()), mime, width, height, name: b.name, place: b.place, design, logo: logoFile });
       const path = `campaigns/personalized/${crypto.randomUUID()}.png`;
       const up = await bucket.upload(path, png, { contentType: "image/png", upsert: false });
       if (up.error) return fail(502, "Couldn't store the personalised poster.");

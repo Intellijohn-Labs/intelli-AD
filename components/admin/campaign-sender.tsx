@@ -5,11 +5,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
-import { CAMPAIGN_ACCEPT, CAMPAIGN_MEDIA, csvCell, DEFAULT_CAMPAIGN_TEMPLATE, DEFAULT_DESIGN, MAX_CAMPAIGN_BYTES, needsRender, type PosterDesign, type PosterLayer } from "@/lib/campaign";
+import { CAMPAIGN_ACCEPT, CAMPAIGN_MEDIA, csvCell, DEFAULT_CAMPAIGN_TEMPLATE, DEFAULT_DESIGN, MAX_CAMPAIGN_BYTES, needsRender, LOGO_MAX_BYTES, type LayerPatch, type PosterDesign } from "@/lib/campaign";
 import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { createClient } from "@/lib/supabase/client";
 import { CampaignRecipients, viewStatus, type CampaignRow } from "./campaign-recipients";
-import { LayerControls, PosterEditorModal, PosterStage, type LayerKind } from "./poster-designer";
+import { PosterStudio } from "./poster-studio";
+import { LayerControls, PosterStage, type LayerKind, type LogoControl } from "./poster-designer";
 
 const card = "rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-slate-900";
 const lbl = "mb-1 block text-sm font-semibold text-slate-800 dark:text-slate-100";
@@ -25,6 +26,8 @@ export function CampaignSender() {
   const [design, setDesign] = useState<PosterDesign>(DEFAULT_DESIGN);
   const [sel, setSel] = useState<LayerKind>("to");
   const [editorOpen, setEditorOpen] = useState(false);
+  const [logoUrl, setLogoUrl] = useState(""); // local preview of the uploaded logo
+  const [logoBusy, setLogoBusy] = useState(false);
   const [dims, setDims] = useState({ w: 1080, h: 1080 });
   const [bodyVar, setBodyVar] = useState(false);
   const [caption, setCaption] = useState("Hi {name}, check out our latest offer!");
@@ -53,7 +56,33 @@ export function CampaignSender() {
   const listName = shownRow?.name.trim() ?? "";
   const sample = listName || sampleInput.trim() || "Your Guest Name";
   const samplePlace = listName ? shownRow?.place.trim() ?? "" : "";
-  const setLayer = (k: LayerKind, p: Partial<PosterLayer>) => setDesign((d) => ({ ...d, [k]: { ...d[k], ...p } }));
+  const setLayer = (k: LayerKind, p: LayerPatch) => setDesign((d) => ({ ...d, [k]: { ...d[k], ...p } }) as PosterDesign);
+  async function onLogoFile(f: File) {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(f.type)) return void toast.error("Use a PNG, JPG or WebP logo.");
+    if (f.size > LOGO_MAX_BYTES) return void toast.error("Logos can be up to 2 MB.");
+    setLogoBusy(true);
+    const url = URL.createObjectURL(f);
+    try {
+      const aspect = await new Promise<number>((res, rej) => { const im = new Image(); im.onload = () => res((im.naturalWidth || 1) / (im.naturalHeight || 1)); im.onerror = () => rej(new Error("That image couldn't be read.")); im.src = url; });
+      const r = await fetch("/api/admin/campaigns/upload-url", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentType: f.type, size: f.size, purpose: "logo" }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error ?? "Couldn't prepare the upload.");
+      const sb = createClient();
+      if (!sb) throw new Error("Supabase isn't configured.");
+      const up = await sb.storage.from(TEMPLATE_BUCKET).uploadToSignedUrl(j.path, j.token, f, { contentType: f.type });
+      if (up.error) throw new Error("Logo upload failed. Check your connection and try again.");
+      setLogoUrl((old) => { if (old) URL.revokeObjectURL(old); return url; });
+      setDesign((d) => ({ ...d, logo: { ...d.logo, path: j.path as string, aspect, enabled: true } }));
+      setSel("logo");
+    } catch (e) { URL.revokeObjectURL(url); toast.error(e instanceof Error ? e.message : "Logo upload failed."); }
+    finally { setLogoBusy(false); }
+  }
+  function onLogoRemove() {
+    setLogoUrl((old) => { if (old) URL.revokeObjectURL(old); return ""; });
+    setDesign((d) => ({ ...d, logo: { ...d.logo, path: "", enabled: false } }));
+    setSel((k) => (k === "logo" ? "to" : k));
+  }
+  const logo: LogoControl = { url: logoUrl, busy: logoBusy, onFile: (f) => void onLogoFile(f), onRemove: onLogoRemove };
   const patch = (id: string, p: Partial<CampaignRow>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
   function pickFile(f: File | undefined) {
@@ -175,7 +204,7 @@ export function CampaignSender() {
               <Input id="c-template" maxLength={100} value={template} onChange={(e) => setTemplate(e.target.value.toLowerCase())} disabled={running} autoCapitalize="none" spellCheck={false} />
               <p className="mt-1 text-xs text-slate-500">Defaults to <code>{DEFAULT_CAMPAIGN_TEMPLATE}</code>: the approved Meta template with an image header. The poster is sent as that header. Meta templates carry their own text, so there is no caption or {"{name}"} here. Change this only to use another approved image-header template.</p>
             </div>
-            <LayerControls design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} sampleRaw={sampleInput} sampleFromList={!!listName} onSampleChange={setSampleInput} />
+            <LayerControls design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} sampleRaw={sampleInput} sampleFromList={!!listName} onSampleChange={setSampleInput} logo={logo} />
             <div className="mt-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
               <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={bodyVar} onChange={(e) => setBodyVar(e.target.checked)} className="h-4 w-4" />Send caption as body variable {"{{1}}"}</label>
               <p className="mt-1 text-xs text-slate-500">Off by default: <code>adtest</code> has no body variable. Turn on only for a template that has {"{{1}}"} in its body.</p>
@@ -214,7 +243,7 @@ export function CampaignSender() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <div className="ml-auto max-w-[92%] rounded-xl rounded-tr-sm bg-[#D9FDD3] p-1.5 text-[#111B21] shadow-sm dark:bg-[#005C4B] dark:text-[#E9EDEF]">
                 {preview ? (
-                  <PosterStage src={preview} design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} samplePlace={samplePlace} onExpand={() => setEditorOpen(true)} />
+                  <PosterStage src={preview} design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} samplePlace={samplePlace} onExpand={() => setEditorOpen(true)} logoSrc={logoUrl} />
                 ) : <div className="flex h-40 items-center justify-center rounded-lg bg-black/10 text-xs opacity-70">Poster image (header)</div>}
                 <p className="px-1.5 pt-1.5 pb-0.5 text-[12px] leading-snug opacity-80">Template: <b>{template || DEFAULT_CAMPAIGN_TEMPLATE}</b> (image header). The approved template text appears here when delivered.</p>
                 {bodyVar && caption.trim() && <p className="px-1.5 pb-0.5 text-[13px] leading-snug break-words whitespace-pre-wrap">{caption.replace(/\{name\}/gi, sample).replace(/\{place\}/gi, samplePlace)}</p>}
@@ -225,7 +254,7 @@ export function CampaignSender() {
           </div>
         </aside>
       </div>
-      <PosterEditorModal open={editorOpen && !!preview} onClose={() => setEditorOpen(false)} src={preview} aspect={dims.w / dims.h} design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} sampleRaw={sampleInput} samplePlace={samplePlace} sampleFromList={!!listName} onSampleChange={setSampleInput} />
+      <PosterStudio open={editorOpen && !!preview} onClose={() => setEditorOpen(false)} src={preview} aspect={dims.w / dims.h} design={design} onChange={setLayer} onReplace={setDesign} sel={sel} onSelect={setSel} sample={sample} sampleRaw={sampleInput} samplePlace={samplePlace} sampleFromList={!!listName} onSampleChange={setSampleInput} logo={logo} />
     </div>
   );
 }

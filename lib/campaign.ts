@@ -124,12 +124,33 @@ export interface PosterLayer {
   showPlace: boolean;
   pill: boolean; /** Plain text only: a subtle drop shadow for readability. */ shadow: boolean; pillColor: string; /** 10 to 100 */ pillOpacity: number;
 }
-export interface PosterDesign { to: PosterLayer; footer: PosterLayer }
+/** The footer logo: an uploaded image placed like the text layers (x / y = its centre, as a % of the poster). */
+export interface LogoLayer {
+  enabled: boolean;
+  /** Storage path of the uploaded logo (campaigns/logos/…); empty until one is uploaded. */
+  path: string;
+  x: number; y: number;
+  /** Width as a % of the poster width, 6 to 45. */
+  width: number;
+  /** 20 to 100 */ opacity: number;
+  /** Optional card behind the logo: none (transparent), white or dark. */
+  frame: "none" | "white" | "dark";
+  radius: "square" | "rounded" | "circle";
+  /** Logo width / height, so the box can be sized before the image loads. */
+  aspect: number;
+}
+export interface PosterDesign { to: PosterLayer; footer: PosterLayer; logo: LogoLayer }
+/** Any field a layer control or a drag can change (text layers and the logo share x / y / enabled). */
+export type LayerPatch = Partial<PosterLayer & LogoLayer>;
+export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+export const CAMPAIGN_LOGO_PATH = /^campaigns\/logos\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
 export const DEFAULT_DESIGN: PosterDesign = {
   to: { enabled: true, text: "To: ", x: 50, y: 8, size: 44, color: "#FFFFFF", font: "sans", effect: "none", showPlace: true, pill: true, shadow: true, pillColor: "#000000", pillOpacity: 55 },
   footer: { enabled: false, text: "", x: 50, y: 94, size: 28, color: "#FFFFFF", font: "sans", effect: "none", showPlace: true, pill: true, shadow: true, pillColor: "#000000", pillOpacity: 55 },
+  logo: { enabled: false, path: "", x: 88, y: 91, width: 16, opacity: 100, frame: "none", radius: "square", aspect: 1 },
 };
 export const LAYER_PRESETS = {
+  logo: [{ label: "Bottom-Right", x: 88, y: 91 }, { label: "Bottom-Left", x: 12, y: 91 }, { label: "Bottom-Center", x: 50, y: 91 }, { label: "Top-Right", x: 88, y: 9 }],
   to: [{ label: "Top-Left", x: 22, y: 7 }, { label: "Top-Center", x: 50, y: 7 }, { label: "Bottom-Left", x: 22, y: 93 }, { label: "Bottom-Center", x: 50, y: 93 }],
   footer: [{ label: "Bottom-Center", x: 50, y: 94 }, { label: "Bottom-Left", x: 22, y: 94 }, { label: "Top-Center", x: 50, y: 6 }, { label: "Top-Left", x: 22, y: 6 }],
 } as const;
@@ -141,7 +162,7 @@ export function layerText(kind: "to" | "footer", l: PosterLayer, name: string, p
   return personalize(l.text, name, place).replace(/\s+/g, " ").trim().slice(0, 120);
 }
 /** Does this recipient need a personalised render at all? */
-export const needsRender = (d: PosterDesign, name: string, place = "") => !!(layerText("to", d.to, name, place) || layerText("footer", d.footer, name, place));
+export const needsRender = (d: PosterDesign, name: string, place = "") => !!((d.logo.enabled && d.logo.path) || layerText("to", d.to, name, place) || layerText("footer", d.footer, name, place));
 
 const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const rgba = (h: string, a: number) => { const [r, g, b] = hexRgb(h); return `rgba(${r},${g},${b},${a})`; };
@@ -181,4 +202,21 @@ export function layerCss(l: PosterLayer, u: (refPx: number) => string) {
       else if (l.shadow) css.textShadow = shadow;
   }
   return css;
+}
+
+/**
+ * The look of the footer logo, shared 1:1 by the preview (lengths in cqw) and the server render (px). `box` wraps the image (frame, padding,
+ * corner radius, opacity) and `img` is the picture itself; the box is `width`% of the poster wide in total, padding included.
+ */
+export function logoCss(l: LogoLayer, u: (refPx: number) => string) {
+  const W = (l.width / 100) * REF_WIDTH, circle = l.radius === "circle", framed = l.frame !== "none";
+  const pad = framed ? W * 0.06 : 0, inner = W - 2 * pad;
+  return {
+    box: {
+      display: "flex", padding: u(pad), opacity: l.opacity / 100, overflow: "hidden",
+      borderRadius: circle ? u(W) : l.radius === "rounded" ? u(W * 0.14) : "0px",
+      ...(framed ? { background: l.frame === "white" ? "#FFFFFF" : "rgba(15,23,42,0.92)" } : {}),
+    } as Record<string, string | number>,
+    img: { width: u(inner), height: u(circle ? inner : inner / (l.aspect || 1)), objectFit: circle ? "cover" : "contain" } as Record<string, string | number>,
+  };
 }

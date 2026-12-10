@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { createElement as h, type ReactElement } from "react";
-import { FONTS, layerCss, layerText, REF_WIDTH, type PosterDesign, type PosterLayer } from "./campaign";
+import { FONTS, layerCss, layerText, logoCss, REF_WIDTH, type PosterDesign, type PosterLayer } from "./campaign";
 
 /** Output width cap: keeps the PNG small enough for WhatsApp (5 MB image limit). */
 const MAX_W = 1080;
@@ -30,7 +30,7 @@ async function loadFont(family: string, weight: number, text: string): Promise<F
  * Position, size, colour, font, backdrop and effect come from the same `layerCss` the browser preview uses, so the two match.
  * The poster is passed in as bytes (embedded as a data URI). Indian-script text gets the matching Noto Sans font at render time.
  */
-export async function renderPersonalizedPoster(p: { poster: Buffer; mime: string; width: number; height: number; name: string; place?: string; design: PosterDesign }): Promise<Buffer> {
+export async function renderPersonalizedPoster(p: { poster: Buffer; mime: string; width: number; height: number; name: string; place?: string; design: PosterDesign; /** The uploaded footer logo's bytes (needed when design.logo is enabled). */ logo?: { data: Buffer; mime: string } }): Promise<Buffer> {
   const w = Math.min(MAX_W, Math.max(200, Math.round(p.width))), hgt = Math.max(200, Math.round(w * (p.height / p.width)));
   const u = (ref: number) => `${Math.max(0.5, Math.round(((ref * w) / REF_WIDTH) * 10) / 10)}px`;
 
@@ -60,6 +60,16 @@ export async function renderPersonalizedPoster(p: { poster: Buffer; mime: string
       style: { ...layerCss(l, u), display: "flex", position: "absolute", left: Math.round((l.x / 100) * w), top: Math.round((l.y / 100) * hgt), transform: "translate(-50%, -50%)", fontFamily: [...new Set(stack), "sans-serif"].join(", ") },
     }, text);
   });
+
+  if (p.design.logo.enabled && p.logo) {
+    const lg = p.design.logo, css = logoCss(lg, u);
+    // No translate() here: Satori clips an overflow-hidden box at its un-translated position, so the centre is turned into left / top by hand.
+    const pad = parseFloat(String(css.box.padding)), iw = parseFloat(String(css.img.width)), ih = parseFloat(String(css.img.height));
+    const left = Math.round((lg.x / 100) * w - (iw + 2 * pad) / 2), top = Math.round((lg.y / 100) * hgt - (ih + 2 * pad) / 2);
+    nodes.unshift(h("div", { key: "logo", style: { ...css.box, position: "absolute", left, top } },
+      // eslint-disable-next-line @next/next/no-img-element
+      h("img", { src: `data:${p.logo.mime};base64,${p.logo.data.toString("base64")}`, width: iw, height: ih, style: css.img })));
+  }
 
   const tree = h("div", { style: { display: "flex", position: "relative", width: w, height: hgt } },
     // eslint-disable-next-line @next/next/no-img-element
