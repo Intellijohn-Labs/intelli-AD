@@ -30,12 +30,12 @@ async function loadFont(family: string, weight: number, text: string): Promise<F
  * Position, size, colour, font, backdrop and effect come from the same `layerCss` the browser preview uses, so the two match.
  * The poster is passed in as bytes (embedded as a data URI). Indian-script text gets the matching Noto Sans font at render time.
  */
-export async function renderPersonalizedPoster(p: { poster: Buffer; mime: string; width: number; height: number; name: string; design: PosterDesign }): Promise<Buffer> {
+export async function renderPersonalizedPoster(p: { poster: Buffer; mime: string; width: number; height: number; name: string; place?: string; design: PosterDesign }): Promise<Buffer> {
   const w = Math.min(MAX_W, Math.max(200, Math.round(p.width))), hgt = Math.max(200, Math.round(w * (p.height / p.width)));
   const u = (ref: number) => `${Math.max(0.5, Math.round(((ref * w) / REF_WIDTH) * 10) / 10)}px`;
 
   const layers = ([["to", p.design.to], ["footer", p.design.footer]] as const)
-    .map(([kind, l]) => ({ l: l as PosterLayer, text: layerText(kind, l, p.name) }))
+    .map(([kind, l]) => ({ l: l as PosterLayer, text: layerText(kind, l, p.name, p.place ?? "") }))
     .filter((x) => x.text);
 
   // Fonts: each layer's chosen family plus the Indic fallback its text needs.

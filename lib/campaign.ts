@@ -6,7 +6,8 @@ export const CAMPAIGN_MEDIA: Record<string, { kind: "image" | "video"; ext: stri
 };
 /** Campaigns send an approved image-header template, so only images are accepted. */
 export const CAMPAIGN_ACCEPT = "image/png,image/jpeg,image/webp";
-export const CAMPAIGN_IMAGE_PATH = /^campaigns\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
+export const CAMPAIGN_IMAGE_PATH = /^campaigns\/(personalized\/)?[0-9a-f-]{36}\.(png|jpg|webp)$/;
+export const SAMPLE_CAMPAIGN_CSV = "Name,Place,WhatsApp Number\nSuresh Kumar,Thrissur,+91 98470 12345\nMary Joseph,Kottayam,9946012345\nAbdul Rahman,Kozhikode,+91 94470 55555\n";
 export const DEFAULT_CAMPAIGN_TEMPLATE = "adtest";
 export const MAX_CAMPAIGN_BYTES = 16 * 1024 * 1024;
 export const CAMPAIGN_PATH = /^campaigns\/[0-9a-f-]{36}\.(png|jpg|webp|mp4)$/;
@@ -21,13 +22,13 @@ export function indianMobile(raw: string): string {
 }
 
 /** Replaces {name}; a missing name falls back to "there" so the greeting still reads naturally. */
-export function personalize(caption: string, name: string): string {
-  return caption.replace(/\{name\}/gi, name.trim() || "there");
+export function personalize(caption: string, name: string, place = ""): string {
+  return caption.replace(/\{name\}/gi, name.trim() || "there").replace(/\{place\}/gi, place.trim());
 }
 
 /** Caption plus the optional link, as it will be sent. */
-export function composeCaption(caption: string, link: string, name: string): string {
-  const body = personalize(caption.trim(), name);
+export function composeCaption(caption: string, link: string, name: string, place = ""): string {
+  const body = personalize(caption.trim(), name, place);
   const l = link.trim();
   return l ? `${body}${body ? "\n\n" : ""}${l}` : body;
 }
@@ -69,8 +70,8 @@ export function dedupe(list: Recipient[]): Recipient[] {
 export const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
 /** Text for the template's body variable {{1}}: {name} filled in; Meta rejects newlines, tabs and runs of 5+ spaces inside a variable. */
-export function bodyVariable(caption: string, name: string): string {
-  return personalize(caption, name).replace(/[\r\n\t]+/g, " ").replace(/ {5,}/g, "    ").trim().slice(0, 1024);
+export function bodyVariable(caption: string, name: string, place = ""): string {
+  return personalize(caption, name, place).replace(/[\r\n\t]+/g, " ").replace(/ {5,}/g, "    ").trim().slice(0, 1024);
 }
 
 // ── Poster designer: two independent text layers ("To: {Name}" and a footer) shared by the live preview and the server render ──
@@ -89,6 +90,8 @@ export const FONTS: { key: FontKey; label: string; /** Google Fonts family and w
 export const EFFECTS: { key: EffectKey; label: string }[] = [
   { key: "none", label: "None" }, { key: "glow", label: "Soft Glow" }, { key: "pop", label: "Bounce Pop" }, { key: "shimmer", label: "Shimmer / Gradient Pill" }, { key: "highlight", label: "Slide-In Highlight" },
 ];
+/** Effects that need a box behind the text. */
+export const BOX_EFFECTS: EffectKey[] = ["shimmer", "highlight"];
 export const SWATCHES = ["#FFFFFF", "#000000", "#FFD54A", "#FF5A4F", "#34D399", "#38BDF8", "#F472B6", "#A78BFA"];
 
 export interface PosterLayer {
@@ -100,12 +103,15 @@ export interface PosterLayer {
   /** px on a 1080 px wide poster, 12 to 64. */
   size: number;
   color: string; font: FontKey; effect: EffectKey;
-  pill: boolean; pillColor: string; /** 10 to 100 */ pillOpacity: number;
+  /** true = text on a rounded box ("With Box"); false = plain text straight on the poster ("Without Box"). */
+  /** To layer only: print "Name, Place" when the recipient has a place. */
+  showPlace: boolean;
+  pill: boolean; /** Plain text only: a subtle drop shadow for readability. */ shadow: boolean; pillColor: string; /** 10 to 100 */ pillOpacity: number;
 }
 export interface PosterDesign { to: PosterLayer; footer: PosterLayer }
 export const DEFAULT_DESIGN: PosterDesign = {
-  to: { enabled: true, text: "To: ", x: 50, y: 8, size: 44, color: "#FFFFFF", font: "sans", effect: "none", pill: true, pillColor: "#000000", pillOpacity: 55 },
-  footer: { enabled: false, text: "", x: 50, y: 94, size: 28, color: "#FFFFFF", font: "sans", effect: "none", pill: true, pillColor: "#000000", pillOpacity: 55 },
+  to: { enabled: true, text: "To: ", x: 50, y: 8, size: 44, color: "#FFFFFF", font: "sans", effect: "none", showPlace: true, pill: true, shadow: true, pillColor: "#000000", pillOpacity: 55 },
+  footer: { enabled: false, text: "", x: 50, y: 94, size: 28, color: "#FFFFFF", font: "sans", effect: "none", showPlace: true, pill: true, shadow: true, pillColor: "#000000", pillOpacity: 55 },
 };
 export const LAYER_PRESETS = {
   to: [{ label: "Top-Left", x: 22, y: 7 }, { label: "Top-Center", x: 50, y: 7 }, { label: "Bottom-Left", x: 22, y: 93 }, { label: "Bottom-Center", x: 50, y: 93 }],
@@ -113,13 +119,13 @@ export const LAYER_PRESETS = {
 } as const;
 
 /** The text a layer prints for one recipient: "To: Anil", or the footer text with {name} filled in. Empty when there is nothing to print. */
-export function layerText(kind: "to" | "footer", l: PosterLayer, name: string): string {
+export function layerText(kind: "to" | "footer", l: PosterLayer, name: string, place = ""): string {
   if (!l.enabled) return "";
-  if (kind === "to") return name.trim() ? `${l.text}${name.trim()}`.slice(0, 80) : "";
-  return personalize(l.text, name).replace(/\s+/g, " ").trim().slice(0, 120);
+  if (kind === "to") return name.trim() ? `${l.text}${name.trim()}${l.showPlace && place.trim() ? `, ${place.trim()}` : ""}`.slice(0, 100) : "";
+  return personalize(l.text, name, place).replace(/\s+/g, " ").trim().slice(0, 120);
 }
 /** Does this recipient need a personalised render at all? */
-export const needsRender = (d: PosterDesign, name: string) => !!(layerText("to", d.to, name) || layerText("footer", d.footer, name));
+export const needsRender = (d: PosterDesign, name: string, place = "") => !!(layerText("to", d.to, name, place) || layerText("footer", d.footer, name, place));
 
 const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const rgba = (h: string, a: number) => { const [r, g, b] = hexRgb(h); return `rgba(${r},${g},${b},${a})`; };
@@ -131,12 +137,14 @@ const mix = (h: string, t: number) => { const [r, g, b] = hexRgb(h); const m = (
  */
 export function layerCss(l: PosterLayer, u: (refPx: number) => string) {
   const font = FONTS.find((f) => f.key === l.font) ?? FONTS[0];
+  // Shimmer and Slide-In Highlight are box effects: without a box they fall back to plain text.
+  const effect: EffectKey = !l.pill && (l.effect === "shimmer" || l.effect === "highlight") ? "none" : l.effect;
   const pillBg = rgba(l.pillColor, l.pillOpacity / 100);
   const css: Record<string, string | number> = { fontSize: u(l.size), fontWeight: font.weight, color: l.color, lineHeight: 1.25, whiteSpace: "nowrap" };
   const pad = (v: number, h: number) => `${u(l.size * v)} ${u(l.size * h)}`;
   const backdrop = () => ({ background: pillBg, padding: pad(0.25, 0.6), borderRadius: u(l.size * 0.7) });
   const shadow = `0 ${u(2)} ${u(6)} rgba(0,0,0,0.75)`;
-  switch (l.effect) {
+  switch (effect) {
     // Satori mangles the text when an element has BOTH a text-shadow and a box-shadow, so a backdrop uses the box-shadow only and bare text the text-shadow only.
     case "glow":
       if (l.pill) Object.assign(css, backdrop(), { boxShadow: `0 0 ${u(l.size * 0.5)} ${rgba(l.color, 0.6)}, 0 0 ${u(l.size * 0.2)} ${rgba(l.color, 0.5)}` });
@@ -153,7 +161,8 @@ export function layerCss(l: PosterLayer, u: (refPx: number) => string) {
       Object.assign(css, { ...backdrop(), borderRadius: u(l.size * 0.2), borderLeft: `${u(l.size * 0.22)} solid ${l.color}`, textShadow: shadow });
       break;
     default:
-      Object.assign(css, l.pill ? backdrop() : { textShadow: shadow });
+      if (l.pill) Object.assign(css, backdrop());
+      else if (l.shadow) css.textShadow = shadow;
   }
   return css;
 }

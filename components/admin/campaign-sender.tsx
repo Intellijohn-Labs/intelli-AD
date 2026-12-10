@@ -1,30 +1,21 @@
 "use client";
 
-import { CheckCheck, Download, FileUp, ImagePlus, Loader2, Play, RotateCcw, Send, Square, Trash2, UserPlus, X } from "lucide-react";
+import { CheckCheck, Download, ImagePlus, Loader2, Play, RotateCcw, Send, Square, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
-import { CAMPAIGN_ACCEPT, CAMPAIGN_MEDIA, csvCell, DEFAULT_CAMPAIGN_TEMPLATE, DEFAULT_DESIGN, needsRender, type PosterDesign, type PosterLayer, dedupe, indianMobile, MAX_CAMPAIGN_BYTES, MAX_RECIPIENTS, parseRecipients, type Recipient } from "@/lib/campaign";
+import { CAMPAIGN_ACCEPT, CAMPAIGN_MEDIA, csvCell, DEFAULT_CAMPAIGN_TEMPLATE, DEFAULT_DESIGN, MAX_CAMPAIGN_BYTES, needsRender, type PosterDesign, type PosterLayer } from "@/lib/campaign";
 import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { createClient } from "@/lib/supabase/client";
+import { CampaignRecipients, viewStatus, type CampaignRow } from "./campaign-recipients";
 import { LayerControls, PosterStage, type LayerKind } from "./poster-designer";
-
-type Status = "queued" | "sending" | "sent" | "failed";
-interface Row extends Recipient { id: number; status: Status; error?: string; at?: string }
 
 const card = "rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-slate-900";
 const lbl = "mb-1 block text-sm font-semibold text-slate-800 dark:text-slate-100";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Safe pacing: 3 - 6 s (randomised) between messages so WhatsApp doesn't see a burst. */
 const pace = () => 3000 + Math.random() * 3000;
-const BADGE: Record<Status, string> = {
-  queued: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-  sending: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
-  sent: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-  failed: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200",
-};
-
 export function CampaignSender() {
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
@@ -36,15 +27,11 @@ export function CampaignSender() {
   const [dims, setDims] = useState({ w: 1080, h: 1080 });
   const [bodyVar, setBodyVar] = useState(false);
   const [caption, setCaption] = useState("Hi {name}, check out our latest offer!");
-  const [rows, setRows] = useState<Row[]>([]);
-  const [paste, setPaste] = useState("");
-  const [mName, setMName] = useState("");
-  const [mPhone, setMPhone] = useState("");
+  const [rows, setRows] = useState<CampaignRow[]>([]);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [note, setNote] = useState("");
   const stop = useRef(false);
-  const nextId = useRef(1);
-  const csvRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   useEffect(() => {
@@ -55,13 +42,18 @@ export function CampaignSender() {
   }, [running]);
 
   const counts = useMemo(() => {
-    const c = { queued: 0, sending: 0, sent: 0, failed: 0 };
-    rows.forEach((r) => c[r.status]++);
+    const c = { ready: 0, sent: 0, failed: 0, active: 0, invalid: 0 };
+    rows.forEach((r) => { const v = viewStatus(r); if (v === "ready") c.ready++; else if (v === "sent") c.sent++; else if (v === "failed") c.failed++; else if (v === "invalid") c.invalid++; else c.active++; });
     return c;
   }, [rows]);
-  const sample = rows.find((r) => r.name)?.name || "Rahul";
+  const [sampleInput, setSampleInput] = useState("Anjali");
+  // The preview shows the recipient picked with the eye icon, else the first one with a name; only with no named rows does the editable sample name apply.
+  const shownRow = rows.find((r) => r.id === previewId) ?? rows.find((r) => r.name.trim());
+  const listName = shownRow?.name.trim() ?? "";
+  const sample = listName || sampleInput.trim() || "Customer Name";
+  const samplePlace = listName ? shownRow?.place.trim() ?? "" : "";
   const setLayer = (k: LayerKind, p: Partial<PosterLayer>) => setDesign((d) => ({ ...d, [k]: { ...d[k], ...p } }));
-  const patch = (id: number, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
+  const patch = (id: string, p: Partial<CampaignRow>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
   function pickFile(f: File | undefined) {
     if (!f) return;
@@ -74,35 +66,6 @@ export function CampaignSender() {
     setFile(f); setMediaPath(""); setPreview(url);
   }
   function clearFile() { setFile(null); setMediaPath(""); setPreview(""); }
-
-  function addRecipients(list: Recipient[], invalid: string[] = [], source = "") {
-    setRows((rs) => {
-      const have = new Set(rs.map((r) => r.phone));
-      const fresh = dedupe(list).filter((r) => !have.has(r.phone));
-      const room = Math.max(0, MAX_RECIPIENTS - rs.length);
-      const take = fresh.slice(0, room);
-      const dup = list.length - fresh.length;
-      setNote(`${source}Added ${take.length}${dup ? ` · ${dup} duplicate${dup === 1 ? "" : "s"} removed` : ""}${invalid.length ? ` · ${invalid.length} invalid skipped` : ""}${fresh.length > room ? ` · limit of ${MAX_RECIPIENTS} reached` : ""}.`);
-      return [...rs, ...take.map((r) => ({ ...r, id: nextId.current++, status: "queued" as Status }))];
-    });
-  }
-  function addPaste() {
-    const { valid, invalid } = parseRecipients(paste);
-    if (!valid.length) return void toast.error("No valid Indian mobile numbers found.");
-    addRecipients(valid, invalid); setPaste("");
-  }
-  function addManual() {
-    const phone = indianMobile(mPhone);
-    if (!phone) return void toast.error("Enter a valid 10-digit Indian mobile number.");
-    addRecipients([{ name: mName.trim().slice(0, 80), phone }]); setMName(""); setMPhone("");
-  }
-  async function onCsv(f: File | undefined) {
-    if (!f) return;
-    if (f.size > 2 * 1024 * 1024) return void toast.error("CSV files can be up to 2 MB.");
-    const { valid, invalid } = parseRecipients(await f.text());
-    if (!valid.length) return void toast.error("No valid Indian mobile numbers found in that file.");
-    addRecipients(valid, invalid, `${f.name}: `);
-  }
 
   /** Uploads the poster / video once per file and returns its storage path. */
   async function ensureUpload(): Promise<string> {
@@ -119,51 +82,69 @@ export function CampaignSender() {
     return j.path as string;
   }
 
-  async function run() {
-    if (running) return;
-    if (!file) return void toast.error("Upload the poster image first.");
-    if (!/^[a-z0-9_]{1,100}$/.test(template.trim())) return void toast.error("Template names use lowercase letters, digits and underscores.");
-    if (bodyVar && !caption.trim()) return void toast.error("Write the caption for body variable {{1}}, or switch that option off.");
-    if (!rows.some((r) => r.status === "queued")) return void toast.error("No queued recipients.");
+  /** Checks the page is ready to send and uploads the poster (once). Returns its storage path, or null after showing why not. */
+  async function prepare(): Promise<string | null> {
+    if (!file) { toast.error("Upload the poster image first."); return null; }
+    if (!/^[a-z0-9_]{1,100}$/.test(template.trim())) { toast.error("Template names use lowercase letters, digits and underscores."); return null; }
+    if (bodyVar && !caption.trim()) { toast.error("Write the caption for body variable {{1}}, or switch that option off."); return null; }
+    try { return await ensureUpload(); } catch (e) { toast.error(e instanceof Error ? e.message : "Upload failed."); return null; }
+  }
+  const post = async (payload: Record<string, unknown>) => {
+    const res = await fetch("/api/admin/campaigns/dispatch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const j = await res.json().catch(() => ({}));
+    return { ok: res.ok && j.ok !== false, status: res.status, error: String(j.error ?? `HTTP ${res.status}`), path: j.path as string | undefined };
+  };
+  /** One recipient: Generating… (draws their name / footer on the poster) then Sending… (the template message). Returns false on an error that affects every message. */
+  async function sendOne(r: CampaignRow, path: string): Promise<boolean> {
+    const base = { phone: r.phone, name: r.name.trim(), place: r.place.trim(), templateName: template.trim(), ...(bodyVar ? { caption } : {}) };
+    const fail = (error: string, status: number) => { patch(r.id, { status: "failed", error, at: new Date().toISOString() }); return ![401, 403, 503].includes(status); };
+    try {
+      let use = path;
+      if (needsRender(design, r.name, r.place)) {
+        patch(r.id, { status: "generating", error: undefined });
+        const g = await post({ ...base, step: "render", mediaPath: path, design: { ...design, width: dims.w, height: dims.h } });
+        if (!g.ok || !g.path) return fail(g.error, g.status);
+        use = g.path;
+      }
+      patch(r.id, { status: "sending", error: undefined });
+      const d = await post({ ...base, step: "send", mediaPath: use });
+      if (!d.ok) return fail(d.error, d.status);
+      patch(r.id, { status: "sent", error: undefined, at: new Date().toISOString() });
+      return true;
+    } catch {
+      return fail("Network error", 0);
+    }
+  }
+  /** Sends the given rows one after another (3 to 6 s apart); a single row goes out immediately. */
+  async function sendRows(list: CampaignRow[]) {
+    if (running || !list.length) return;
     setRunning(true); stop.current = false; setNote("");
-    let path = "";
-    try { path = await ensureUpload(); } catch (e) { setRunning(false); return void toast.error(e instanceof Error ? e.message : "Upload failed."); }
-    // Snapshot of the queue at start; statuses update live as each message goes out.
-    const queue = rows.filter((r) => r.status === "queued");
+    const path = await prepare();
+    if (!path) return void setRunning(false);
     let first = true, refused = false;
-    for (const r of queue) {
+    for (const r of list) {
       if (stop.current) break;
       if (!first) await sleep(pace());
       first = false;
       if (stop.current) break;
-      patch(r.id, { status: "sending", error: undefined });
-      try {
-        const res = await fetch("/api/admin/campaigns/dispatch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: r.phone, name: r.name, mediaPath: path, templateName: template.trim(), ...(needsRender(design, r.name) ? { design: { ...design, width: dims.w, height: dims.h } } : {}), ...(bodyVar ? { caption } : {}) }) });
-        const j = await res.json().catch(() => ({}));
-        if (res.ok && j.ok) patch(r.id, { status: "sent", at: new Date().toISOString() });
-        else {
-          patch(r.id, { status: "failed", error: String(j.error ?? `HTTP ${res.status}`), at: new Date().toISOString() });
-          // Auth or configuration problems affect every message: stop instead of failing the whole list.
-          if ([401, 403, 503].includes(res.status)) { stop.current = true; refused = true; setNote(`Stopped: ${j.error ?? "request refused"}. Remaining recipients stay queued.`); }
-        }
-      } catch {
-        patch(r.id, { status: "failed", error: "Network error", at: new Date().toISOString() });
-      }
+      if (!(await sendOne(r, path))) { stop.current = true; refused = true; setNote("Stopped: the request was refused (check you are signed in as admin and Waau is configured). Remaining recipients are unchanged."); }
     }
     setRunning(false);
-    if (stop.current && !refused) setNote("Stopped. Remaining recipients stay queued; press Start to continue.");
+    if (stop.current && !refused) setNote("Stopped. Unsent recipients are still Ready; press Send All to continue.");
   }
-
-  function retryFailed() { setRows((rs) => rs.map((r) => (r.status === "failed" ? { ...r, status: "queued", error: undefined } : r))); setNote("Failed recipients re-queued. Press Start to send them."); }
+  const sendAll = () => void sendRows(rows.filter((r) => viewStatus(r) === "ready"));
+  function retryFailed() {
+    const list = rows.filter((r) => r.status === "failed");
+    setRows((rs) => rs.map((r) => (r.status === "failed" ? { ...r, status: "pending", error: undefined } : r)));
+    void sendRows(list);
+  }
   function downloadReport() {
-    const head = "Name,Phone,Status,Error,Time";
-    const body = rows.map((r) => [csvCell(r.name), csvCell(`+${r.phone}`), r.status, csvCell(r.error ?? ""), r.at ?? ""].join(","));
+    const head = "Name,Place,Phone,Status,Error,Time";
+    const body = rows.map((r) => [csvCell(r.name), csvCell(r.place), csvCell(r.phone), viewStatus(r), csvCell(r.error ?? ""), r.at ?? ""].join(","));
     const url = URL.createObjectURL(new Blob([[head, ...body].join("\n")], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = `whatsapp-campaign-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-
-  const queuedCount = counts.queued;
 
   return (
     <div>
@@ -193,7 +174,7 @@ export function CampaignSender() {
               <Input id="c-template" maxLength={100} value={template} onChange={(e) => setTemplate(e.target.value.toLowerCase())} disabled={running} autoCapitalize="none" spellCheck={false} />
               <p className="mt-1 text-xs text-slate-500">Defaults to <code>{DEFAULT_CAMPAIGN_TEMPLATE}</code>: the approved Meta template with an image header. The poster is sent as that header. Meta templates carry their own text, so there is no caption or {"{name}"} here. Change this only to use another approved image-header template.</p>
             </div>
-            <LayerControls design={design} sel={sel} onSelect={setSel} onChange={setLayer} />
+            <LayerControls design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} sampleRaw={sampleInput} sampleFromList={!!listName} onSampleChange={setSampleInput} />
             <div className="mt-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
               <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={bodyVar} onChange={(e) => setBodyVar(e.target.checked)} className="h-4 w-4" />Send caption as body variable {"{{1}}"}</label>
               <p className="mt-1 text-xs text-slate-500">Off by default: <code>adtest</code> has no body variable. Turn on only for a template that has {"{{1}}"} in its body.</p>
@@ -202,49 +183,23 @@ export function CampaignSender() {
           </section>
 
           <section className={card} aria-labelledby="c-rec">
-            <h2 id="c-rec" className="text-lg font-bold text-slate-900 dark:text-white">2. Recipients</h2>
-            <label htmlFor="c-paste" className={`${lbl} mt-3`}>Bulk paste: “Name, Phone” per line, or just phone numbers</label>
-            <Textarea id="c-paste" rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={"Anil, 98765 43210\n+91 91234 56789\nMeera 9876501234"} />
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button size="sm" onClick={addPaste} disabled={!paste.trim() || running}>Add pasted numbers</Button>
-              <Button size="sm" variant="secondary" onClick={() => csvRef.current?.click()} disabled={running}><FileUp className="h-4 w-4" aria-hidden="true" />Upload CSV</Button>
-              <input ref={csvRef} type="file" accept=".csv,text/csv,text/plain" className="sr-only" onChange={(e) => { void onCsv(e.target.files?.[0]); e.target.value = ""; }} />
-            </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-              <Input aria-label="Name (optional)" placeholder="Name (optional)" maxLength={80} value={mName} onChange={(e) => setMName(e.target.value)} />
-              <Input aria-label="Mobile number" placeholder="Mobile number" inputMode="tel" maxLength={20} value={mPhone} onChange={(e) => setMPhone(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addManual(); }} />
-              <Button variant="secondary" onClick={addManual} disabled={running}><UserPlus className="h-4 w-4" aria-hidden="true" />Add</Button>
-            </div>
-            <p className="mt-3 text-xs text-slate-500" aria-live="polite">Indian numbers are formatted as +91; duplicates and invalid numbers are dropped. Up to {MAX_RECIPIENTS} recipients.{note && <> <span className="font-semibold text-slate-700 dark:text-slate-200">{note}</span></>}</p>
+            <h2 id="c-rec" className="mb-3 text-lg font-bold text-slate-900 dark:text-white">2. Add recipients</h2>
+            <CampaignRecipients rows={rows} onChange={setRows} busy={running} canSend={!!file} onSend={(r) => void sendRows([r])} onPreview={(r) => setPreviewId((cur) => (cur === r.id ? null : r.id))} previewId={previewId} />
+            <p className="mt-3 text-xs text-slate-500">Indian numbers are formatted as +91, duplicates are removed, and rows with a bad number are flagged until you fix them. No wallet is charged for campaign messages.</p>
           </section>
 
           <section className={card} aria-labelledby="c-track">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="c-track" className="mr-auto text-lg font-bold text-slate-900 dark:text-white">3. Send &amp; track · {rows.length} valid recipient{rows.length === 1 ? "" : "s"}</h2>
-              {!running ? <Button onClick={() => void run()} disabled={queuedCount === 0}><Play className="h-4 w-4" aria-hidden="true" />Start ({queuedCount})</Button>
+            <h2 id="c-track" className="text-lg font-bold text-slate-900 dark:text-white">3. Send &amp; track</h2>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {!running ? <Button onClick={sendAll} disabled={counts.ready === 0}><Play className="h-4 w-4" aria-hidden="true" />Send All ({counts.ready} ready)</Button>
                 : <Button variant="secondary" onClick={() => { stop.current = true; }}><Square className="h-4 w-4" aria-hidden="true" />Stop after this message</Button>}
+              {running && <Loader2 className="h-4 w-4 animate-spin text-slate-500" aria-label="Sending" />}
               <Button variant="secondary" onClick={retryFailed} disabled={running || counts.failed === 0}><RotateCcw className="h-4 w-4" aria-hidden="true" />Retry Failed ({counts.failed})</Button>
-              <Button variant="secondary" onClick={downloadReport} disabled={rows.length === 0}><Download className="h-4 w-4" aria-hidden="true" />CSV report</Button>
-              <Button variant="ghost" onClick={() => { setRows([]); setNote(""); }} disabled={running || rows.length === 0}><Trash2 className="h-4 w-4" aria-hidden="true" />Clear</Button>
+              <Button variant="secondary" onClick={downloadReport} disabled={rows.length === 0}><Download className="h-4 w-4" aria-hidden="true" />Download CSV Report</Button>
             </div>
-            <p className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300" aria-live="polite">Queued {counts.queued} · Sending {counts.sending} · Sent {counts.sent} · Failed {counts.failed}</p>
-            {rows.length === 0 ? <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">No recipients yet. Paste numbers, upload a CSV or add one above.</p> : (
-              <div className="mt-3 max-h-[28rem] overflow-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                <table className="w-full text-left text-sm">
-                  <thead className="sticky top-0 bg-slate-50 text-xs text-slate-600 uppercase dark:bg-slate-800 dark:text-slate-300"><tr><th className="px-3 py-2">Name</th><th className="px-3 py-2">Phone</th><th className="px-3 py-2">Status</th><th className="w-10 px-3 py-2"><span className="sr-only">Remove</span></th></tr></thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {rows.map((r) => (
-                      <tr key={r.id} className="text-slate-900 dark:text-slate-100">
-                        <td className="max-w-[10rem] truncate px-3 py-2">{r.name || <span className="text-slate-400">—</span>}</td>
-                        <td className="px-3 py-2 whitespace-nowrap">+{r.phone.slice(0, 2)} {r.phone.slice(2, 7)} {r.phone.slice(7)}</td>
-                        <td className="px-3 py-2"><span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold capitalize ${BADGE[r.status]}`}>{r.status === "sending" && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}{r.status === "sent" && <CheckCheck className="h-3 w-3" aria-hidden="true" />}{r.status}</span>{r.error && <p className="mt-0.5 max-w-[16rem] text-xs break-words text-red-700 dark:text-red-300">{r.error}</p>}</td>
-                        <td className="px-3 py-2"><button type="button" disabled={running && r.status !== "sent" && r.status !== "failed"} onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))} aria-label={`Remove ${r.phone}`} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-red-700 disabled:opacity-40 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <p className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300" aria-live="polite">{rows.length} recipient{rows.length === 1 ? "" : "s"} · Ready {counts.ready} · In progress {counts.active} · Sent {counts.sent} · Failed {counts.failed}{counts.invalid ? ` · Invalid number ${counts.invalid}` : ""}</p>
+            {note && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300" aria-live="polite">{note}</p>}
+            <p className="mt-1 text-xs text-slate-500">Messages go out one at a time with a 3 to 6 second pause. Keep this tab open while sending. Each row also has its own Send button for a single test.</p>
           </section>
         </div>
 
@@ -255,14 +210,14 @@ export function CampaignSender() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <div className="ml-auto max-w-[92%] rounded-xl rounded-tr-sm bg-[#D9FDD3] p-1.5 text-[#111B21] shadow-sm dark:bg-[#005C4B] dark:text-[#E9EDEF]">
                 {preview ? (
-                  <PosterStage src={preview} design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} />
+                  <PosterStage src={preview} design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} samplePlace={samplePlace} />
                 ) : <div className="flex h-40 items-center justify-center rounded-lg bg-black/10 text-xs opacity-70">Poster image (header)</div>}
                 <p className="px-1.5 pt-1.5 pb-0.5 text-[12px] leading-snug opacity-80">Template: <b>{template || DEFAULT_CAMPAIGN_TEMPLATE}</b> (image header). The approved template text appears here when delivered.</p>
-                {bodyVar && caption.trim() && <p className="px-1.5 pb-0.5 text-[13px] leading-snug break-words whitespace-pre-wrap">{caption.replace(/\{name\}/gi, sample)}</p>}
+                {bodyVar && caption.trim() && <p className="px-1.5 pb-0.5 text-[13px] leading-snug break-words whitespace-pre-wrap">{caption.replace(/\{name\}/gi, sample).replace(/\{place\}/gi, samplePlace)}</p>}
                 <p className="px-1.5 pb-0.5 text-right text-[10px] opacity-60">now <CheckCheck className="inline h-3 w-3 text-sky-500" aria-hidden="true" /></p>
               </div>
             </div>
-            <p className="mt-2 text-xs text-slate-500">Drag the name label on the poster to place it. Sample name “{sample}”: only recipients with a name get it printed.</p>
+            <p className="mt-2 text-xs text-slate-500">Drag a layer on the poster to place it. Previewing {listName ? <b>{sample}{samplePlace ? `, ${samplePlace}` : ""}</b> : <>the sample name “{sample}”</>}; use the eye icon on a row to preview that recipient.</p>
           </div>
         </aside>
       </div>

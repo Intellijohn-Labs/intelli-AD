@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
-import { EFFECTS, FONTS, layerCss, layerText, LAYER_PRESETS, REF_WIDTH, SWATCHES, type EffectKey, type FontKey, type PosterDesign, type PosterLayer } from "@/lib/campaign";
+import { BOX_EFFECTS, EFFECTS, FONTS, layerCss, layerText, LAYER_PRESETS, REF_WIDTH, SWATCHES, type EffectKey, type FontKey, type PosterDesign, type PosterLayer } from "@/lib/campaign";
 
 export type LayerKind = "to" | "footer";
 const LABEL: Record<LayerKind, string> = { to: "To: {Name}", footer: "Footer" };
@@ -24,7 +24,7 @@ const KEYFRAMES = `
 @media (prefers-reduced-motion:reduce){.cpfx-glow,.cpfx-pop,.cpfx-shimmer,.cpfx-highlight{animation:none}}`;
 
 /** The poster with both text layers on it. Each layer can be dragged (mouse, pen or touch) or nudged with the arrow keys; picking one selects its controls. */
-export function PosterStage({ src, design, sel, onSelect, onChange, sample }: { src: string; design: PosterDesign; sel: LayerKind; onSelect: (k: LayerKind) => void; onChange: (k: LayerKind, p: Partial<PosterLayer>) => void; sample: string }) {
+export function PosterStage({ src, design, sel, onSelect, onChange, sample, samplePlace = "" }: { src: string; design: PosterDesign; sel: LayerKind; onSelect: (k: LayerKind) => void; onChange: (k: LayerKind, p: Partial<PosterLayer>) => void; sample: string; samplePlace?: string }) {
   const stage = useRef<HTMLDivElement>(null);
   const grab = useRef<{ kind: LayerKind; dx: number; dy: number } | null>(null); // pointer offset from the layer centre, so it doesn't jump when picked up
   const [dragging, setDragging] = useState<LayerKind | null>(null);
@@ -67,7 +67,7 @@ export function PosterStage({ src, design, sel, onSelect, onChange, sample }: { 
       {(["to", "footer"] as const).map((kind) => {
         const l = design[kind];
         if (!l.enabled) return null;
-        const text = layerText(kind, l, sample), empty = !text;
+        const text = layerText(kind, l, sample, samplePlace), empty = !text;
         const font = FONTS.find((f) => f.key === l.font) ?? FONTS[0];
         const selected = sel === kind, isDrag = dragging === kind;
         const outer: CSSProperties = { left: `${l.x}%`, top: `${l.y}%`, transform: "translate(-50%, -50%)", zIndex: selected ? 2 : 1 };
@@ -78,7 +78,7 @@ export function PosterStage({ src, design, sel, onSelect, onChange, sample }: { 
             className={`absolute touch-none whitespace-nowrap outline-2 outline-offset-4 outline-white hover:outline-dashed focus-visible:outline-dashed ${isDrag ? "cursor-grabbing outline-dashed" : "cursor-grab"} ${selected ? "outline-solid ring-2 ring-sky-400/80" : ""}`}
             style={outer}
           >
-            <span className={`inline-block ${empty ? "" : `cpfx-${l.effect}`}`} style={{ ...(layerCss(l, cq) as CSSProperties), fontFamily: font.css, ...(empty ? { opacity: 0.55, outline: "1px dashed #fff" } : {}) }}>{empty ? (kind === "footer" ? "Type your footer text" : `${l.text}Name`) : text}</span>
+            <span className={`inline-block ${empty ? "" : `cpfx-${!l.pill && BOX_EFFECTS.includes(l.effect) ? "none" : l.effect}`}`} style={{ ...(layerCss(l, cq) as CSSProperties), fontFamily: font.css, ...(empty ? { opacity: 0.55, outline: "1px dashed #fff" } : {}) }}>{empty ? (kind === "footer" ? "Type your footer text" : `${l.text}Name`) : text}</span>
           </span>
         );
       })}
@@ -88,7 +88,7 @@ export function PosterStage({ src, design, sel, onSelect, onChange, sample }: { 
 }
 
 /** Tabs for the two layers and the full set of controls for the selected one. */
-export function LayerControls({ design, sel, onSelect, onChange }: { design: PosterDesign; sel: LayerKind; onSelect: (k: LayerKind) => void; onChange: (k: LayerKind, p: Partial<PosterLayer>) => void }) {
+export function LayerControls({ design, sel, onSelect, onChange, sample, sampleRaw, sampleFromList, onSampleChange }: { design: PosterDesign; sel: LayerKind; onSelect: (k: LayerKind) => void; onChange: (k: LayerKind, p: Partial<PosterLayer>) => void; sample: string; sampleRaw: string; /** true when the sample is the first named recipient's real name */ sampleFromList: boolean; onSampleChange: (v: string) => void }) {
   const l = design[sel], set = (p: Partial<PosterLayer>) => onChange(sel, p), id = (n: string) => `pl-${sel}-${n}`;
   return (
     <div className="mt-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
@@ -102,10 +102,26 @@ export function LayerControls({ design, sel, onSelect, onChange }: { design: Pos
       </div>
       <p className="mt-2 text-xs text-slate-500">Drag either layer on the poster preview to place it. Recipients without a name only get the To layer skipped; the Footer is still printed.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <label htmlFor={id("text")} className={lbl}>{sel === "to" ? "Label before the name" : "Footer text (company, phone, website, tagline; {name} allowed)"}</label>
-          <Input id={id("text")} maxLength={sel === "to" ? 30 : 120} value={l.text} onChange={(e) => set({ text: e.target.value })} placeholder={sel === "to" ? "To: " : "Intelli AD · +91 98765 43210 · intelli-ad.vercel.app"} />
-        </div>
+        {sel === "to" ? (
+          <>
+            <div>
+              <label htmlFor={id("text")} className={lbl}>Label before the name</label>
+              <Input id={id("text")} maxLength={30} value={l.text} onChange={(e) => set({ text: e.target.value })} placeholder="To: " />
+            </div>
+            <div>
+              <label htmlFor="pl-sample" className={lbl}>Preview sample name</label>
+              {sampleFromList ? <p id="pl-sample" className="flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">{sample}</p>
+                : <Input id="pl-sample" maxLength={40} value={sampleRaw} onChange={(e) => onSampleChange(e.target.value)} placeholder="Anjali" />}
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-800 sm:col-span-2 dark:text-slate-100"><input type="checkbox" checked={l.showPlace} onChange={(e) => set({ showPlace: e.target.checked })} className="h-4 w-4" />Add the recipient&apos;s place after the name when the table has one (“To: Name, Place”)</label>
+            <p className="text-[11px] text-slate-500 sm:col-span-2">The poster prints <b>label + recipient&apos;s name</b>, e.g. “{l.text}{sample}”. The name is added automatically for each recipient, so type only the label (like “To: ”). {sampleFromList ? "The preview uses the first named recipient in your table, or the one you pick with the eye icon." : "The sample name is only for this preview; add a recipient with a name in the table and the preview uses theirs."}</p>
+          </>
+        ) : (
+          <div className="sm:col-span-2">
+            <label htmlFor={id("text")} className={lbl}>Footer text (company, phone, website, tagline; {"{name}"} and {"{place}"} allowed)</label>
+            <Input id={id("text")} maxLength={120} value={l.text} onChange={(e) => set({ text: e.target.value })} placeholder="Intelli AD · +91 98765 43210 · intelli-ad.vercel.app" />
+          </div>
+        )}
         <div className="sm:col-span-2"><span className={lbl}>Position</span>
           <div className="flex flex-wrap gap-2">{LAYER_PRESETS[sel].map((p) => <Button key={p.label} size="sm" variant={l.x === p.x && l.y === p.y ? "primary" : "secondary"} onClick={() => set({ x: p.x, y: p.y })}>{p.label}</Button>)}</div></div>
         <div><label htmlFor={id("x")} className={lbl}>Horizontal (X {l.x}%)</label><input id={id("x")} type="range" min={0} max={100} step={0.5} value={l.x} onChange={(e) => set({ x: Number(e.target.value) })} className="w-full" /></div>
@@ -124,18 +140,24 @@ export function LayerControls({ design, sel, onSelect, onChange }: { design: Pos
           <p className="mt-1 text-[11px] text-slate-500">Malayalam, Hindi and Tamil names use Noto Sans automatically.</p>
         </div>
         <div className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5 dark:bg-slate-800/60">
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={l.pill} onChange={(e) => set({ pill: e.target.checked })} className="h-4 w-4" />Backdrop pill (otherwise a soft shadow)</label>
-          {l.pill && (
+          <span className={lbl}>Text style</span>
+          <div role="group" aria-label="Text style" className="grid grid-cols-2 gap-2">
+            <Button variant={l.pill ? "primary" : "secondary"} aria-pressed={l.pill} onClick={() => set({ pill: true })}>With Box (Pill)</Button>
+            <Button variant={!l.pill ? "primary" : "secondary"} aria-pressed={!l.pill} onClick={() => set({ pill: false, ...(BOX_EFFECTS.includes(l.effect) ? { effect: "none" as EffectKey } : {}) })}>Without Box (Plain Text)</Button>
+          </div>
+          {l.pill ? (
             <div className="mt-2 grid items-center gap-3 sm:grid-cols-[auto_1fr]">
-              <div className="flex items-center gap-2"><span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Backdrop colour</span><input type="color" aria-label="Backdrop colour" value={l.pillColor} onChange={(e) => set({ pillColor: e.target.value })} className="h-8 w-10 cursor-pointer rounded border border-slate-300 bg-white p-0.5 dark:border-slate-600" /></div>
-              <div><label htmlFor={id("op")} className="text-xs font-semibold text-slate-700 dark:text-slate-200">Opacity {l.pillOpacity}%</label><input id={id("op")} type="range" min={10} max={100} step={5} value={l.pillOpacity} onChange={(e) => set({ pillOpacity: Number(e.target.value) })} className="w-full" /></div>
+              <div className="flex items-center gap-2"><span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Box colour</span><input type="color" aria-label="Box colour" value={l.pillColor} onChange={(e) => set({ pillColor: e.target.value })} className="h-8 w-10 cursor-pointer rounded border border-slate-300 bg-white p-0.5 dark:border-slate-600" /></div>
+              <div><label htmlFor={id("op")} className="text-xs font-semibold text-slate-700 dark:text-slate-200">Box opacity {l.pillOpacity}%</label><input id={id("op")} type="range" min={10} max={100} step={5} value={l.pillOpacity} onChange={(e) => set({ pillOpacity: Number(e.target.value) })} className="w-full" /></div>
             </div>
+          ) : (
+            <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" checked={l.shadow} onChange={(e) => set({ shadow: e.target.checked })} className="h-4 w-4" />Subtle drop shadow (helps readability on bright posters)</label>
           )}
         </div>
         <div className="sm:col-span-2">
           <label htmlFor={id("fx")} className={lbl}>Effect</label>
-          <Select id={id("fx")} value={l.effect} onChange={(e) => set({ effect: e.target.value as EffectKey })}>{EFFECTS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</Select>
-          <p className="mt-1 text-[11px] text-slate-500">The preview animates; the WhatsApp poster is a still image with the same look baked in (glow, sticker outline, gradient pill or marker bar). Shimmer always uses the gradient backdrop.</p>
+          <Select id={id("fx")} value={l.effect} onChange={(e) => set({ effect: e.target.value as EffectKey })}>{EFFECTS.map((f) => <option key={f.key} value={f.key} disabled={!l.pill && BOX_EFFECTS.includes(f.key)}>{f.label}{!l.pill && BOX_EFFECTS.includes(f.key) ? " (needs a box)" : ""}</option>)}</Select>
+          <p className="mt-1 text-[11px] text-slate-500">The preview animates; the WhatsApp poster is a still image with the same look baked in (glow, sticker outline, gradient pill or marker bar). Shimmer and Slide-In Highlight need a box, so they are only available With Box.</p>
         </div>
       </div>
     </div>
