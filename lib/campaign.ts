@@ -76,17 +76,33 @@ export function bodyVariable(caption: string, name: string, place = ""): string 
 
 // ── Poster designer: two independent text layers ("To: {Name}" and a footer) shared by the live preview and the server render ──
 
-export type FontKey = "sans" | "serif" | "display" | "script" | "mono";
 export type EffectKey = "none" | "glow" | "pop" | "shimmer" | "highlight";
 /** Font sizes are given in px on a 1080 px wide poster and scale with the poster's width. */
 export const REF_WIDTH = 1080;
-export const FONTS: { key: FontKey; label: string; /** Google Fonts family and weight (also used by the server render). */ family: string; weight: number; css: string }[] = [
-  { key: "sans", label: "Clean Sans", family: "Noto Sans", weight: 700, css: "'Noto Sans', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', sans-serif" },
-  { key: "serif", label: "Classic Serif", family: "Noto Serif", weight: 700, css: "'Noto Serif', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', serif" },
-  { key: "display", label: "Bold Display", family: "Anton", weight: 400, css: "'Anton', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', sans-serif" },
-  { key: "script", label: "Script / Cursive", family: "Pacifico", weight: 400, css: "'Pacifico', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', cursive" },
-  { key: "mono", label: "Monospace", family: "Roboto Mono", weight: 700, css: "'Roboto Mono', 'Noto Sans Malayalam', monospace" },
-];
+export const FONTS = [
+  { key: "sans", group: "Sans-Serif", label: "Clean Sans", family: "Inter", weight: 700, css: "'Inter', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "geometric", group: "Sans-Serif", label: "Geometric Sans", family: "Poppins", weight: 700, css: "'Poppins', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "grotesque", group: "Sans-Serif", label: "Modern Grotesque", family: "Montserrat", weight: 700, css: "'Montserrat', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "rounded", group: "Sans-Serif", label: "Rounded Sans", family: "Nunito", weight: 700, css: "'Nunito', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "condensed", group: "Sans-Serif", label: "Condensed Sans", family: "Oswald", weight: 700, css: "'Oswald', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "serif", group: "Serif & Editorial", label: "Classic Serif", family: "Playfair Display", weight: 700, css: "'Playfair Display', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "editorial", group: "Serif & Editorial", label: "Royal Editorial", family: "Cormorant Garamond", weight: 700, css: "'Cormorant Garamond', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "traditional", group: "Serif & Editorial", label: "Traditional Serif", family: "Merriweather", weight: 700, css: "'Merriweather', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "lora", group: "Serif & Editorial", label: "Elegant Lora", family: "Lora", weight: 700, css: "'Lora', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "baskerville", group: "Serif & Editorial", label: "Crisp Baskerville", family: "Libre Baskerville", weight: 700, css: "'Libre Baskerville', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "wedding", group: "Script & Calligraphy", label: "Wedding Script", family: "Great Vibes", weight: 400, css: "'Great Vibes', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
+  { key: "brush", group: "Script & Calligraphy", label: "Brush Calligraphy", family: "Dancing Script", weight: 700, css: "'Dancing Script', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
+  { key: "signature", group: "Script & Calligraphy", label: "Handwritten Signature", family: "Pacifico", weight: 400, css: "'Pacifico', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
+  { key: "flourish", group: "Script & Calligraphy", label: "Romantic Flourish", family: "Alex Brush", weight: 400, css: "'Alex Brush', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
+  { key: "marker", group: "Script & Calligraphy", label: "Casual Marker", family: "Caveat", weight: 700, css: "'Caveat', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
+  { key: "impact", group: "Display & Monospace", label: "Bold Impact", family: "Bebas Neue", weight: 400, css: "'Bebas Neue', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "cinzel", group: "Display & Monospace", label: "Luxury Cinzel", family: "Cinzel", weight: 700, css: "'Cinzel', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "mono", group: "Display & Monospace", label: "Monospace", family: "JetBrains Mono", weight: 700, css: "'JetBrains Mono', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', monospace" },
+] as const;
+export type FontKey = (typeof FONTS)[number]["key"];
+export const FONT_KEYS = FONTS.map((f) => f.key) as [FontKey, ...FontKey[]];
+/** One Google Fonts stylesheet URL for the browser preview: every library font plus the Indic fallbacks. */
+export const FONTS_HREF = "https://fonts.googleapis.com/css2?" + [...new Set<string>([...FONTS.map((f) => `${f.family}:${f.weight}`), "Noto Sans:700", "Noto Sans Malayalam:700", "Noto Sans Devanagari:700", "Noto Sans Tamil:700", "Noto Sans Kannada:700", "Noto Sans Telugu:700"])].map((x) => { const [fam, w] = x.split(":"); return `family=${fam.replace(/ /g, "+")}${w === "400" ? "" : `:wght@${w}`}`; }).join("&") + "&display=swap";
 export const EFFECTS: { key: EffectKey; label: string }[] = [
   { key: "none", label: "None" }, { key: "glow", label: "Soft Glow" }, { key: "pop", label: "Bounce Pop" }, { key: "shimmer", label: "Shimmer / Gradient Pill" }, { key: "highlight", label: "Slide-In Highlight" },
 ];

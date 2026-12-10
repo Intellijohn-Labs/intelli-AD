@@ -1,15 +1,16 @@
 "use client";
 
+import { Maximize2 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
-import { BOX_EFFECTS, EFFECTS, FONTS, layerCss, layerText, LAYER_PRESETS, REF_WIDTH, SWATCHES, type EffectKey, type FontKey, type PosterDesign, type PosterLayer } from "@/lib/campaign";
+import { BOX_EFFECTS, EFFECTS, FONTS, FONTS_HREF, layerCss, layerText, LAYER_PRESETS, REF_WIDTH, SWATCHES, type EffectKey, type FontKey, type PosterDesign, type PosterLayer } from "@/lib/campaign";
 
 export type LayerKind = "to" | "footer";
+const FONT_GROUPS = [...new Set(FONTS.map((f) => f.group))];
 const LABEL: Record<LayerKind, string> = { to: "To: {Name}", footer: "Footer" };
 const lbl = "mb-1 block text-sm font-semibold text-slate-800 dark:text-slate-100";
 const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n * 10) / 10));
-const FONT_HREF = "https://fonts.googleapis.com/css2?family=Noto+Sans:wght@700&family=Noto+Serif:wght@700&family=Anton&family=Pacifico&family=Roboto+Mono:wght@700&family=Noto+Sans+Malayalam:wght@700&family=Noto+Sans+Devanagari:wght@700&family=Noto+Sans+Tamil:wght@700&display=swap";
 
 /** Live preview effects. The same looks are baked into the server PNG by layerCss (static); only the motion is preview-only. */
 const KEYFRAMES = `
@@ -24,13 +25,13 @@ const KEYFRAMES = `
 @media (prefers-reduced-motion:reduce){.cpfx-glow,.cpfx-pop,.cpfx-shimmer,.cpfx-highlight{animation:none}}`;
 
 /** The poster with both text layers on it. Each layer can be dragged (mouse, pen or touch) or nudged with the arrow keys; picking one selects its controls. */
-export function PosterStage({ src, design, sel, onSelect, onChange, sample, samplePlace = "" }: { src: string; design: PosterDesign; sel: LayerKind; onSelect: (k: LayerKind) => void; onChange: (k: LayerKind, p: Partial<PosterLayer>) => void; sample: string; samplePlace?: string }) {
+export function PosterStage({ src, design, sel, onSelect, onChange, sample, samplePlace = "", onExpand }: { src: string; design: PosterDesign; sel: LayerKind; onSelect: (k: LayerKind) => void; onChange: (k: LayerKind, p: Partial<PosterLayer>) => void; sample: string; samplePlace?: string; /** Shows a small expand button on the poster (opens the large editor). */ onExpand?: () => void }) {
   const stage = useRef<HTMLDivElement>(null);
   const grab = useRef<{ kind: LayerKind; dx: number; dy: number } | null>(null); // pointer offset from the layer centre, so it doesn't jump when picked up
   const [dragging, setDragging] = useState<LayerKind | null>(null);
   useEffect(() => {
     if (document.getElementById("cp-fonts")) return;
-    const l = document.createElement("link"); l.id = "cp-fonts"; l.rel = "stylesheet"; l.href = FONT_HREF; document.head.appendChild(l);
+    const l = document.createElement("link"); l.id = "cp-fonts"; l.rel = "stylesheet"; l.href = FONTS_HREF; document.head.appendChild(l);
   }, []);
 
   function start(e: PointerEvent<HTMLElement>, kind: LayerKind) {
@@ -82,14 +83,15 @@ export function PosterStage({ src, design, sel, onSelect, onChange, sample, samp
           </span>
         );
       })}
+      {onExpand && <button type="button" onClick={onExpand} aria-label="Enlarge and edit the poster" title="Enlarge & Edit" className="absolute right-1.5 bottom-1.5 z-10 rounded-md bg-black/65 p-1.5 text-white hover:bg-black/85"><Maximize2 className="h-4 w-4" aria-hidden="true" /></button>}
       <span aria-hidden="true" className={`pointer-events-none absolute top-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums transition-opacity ${dragging ? "opacity-100" : "opacity-70"}`}>{LABEL[sel]} · X {active.x}% · Y {active.y}%</span>
     </div>
   );
 }
 
 /** Tabs for the two layers and the full set of controls for the selected one. */
-export function LayerControls({ design, sel, onSelect, onChange, sample, sampleRaw, sampleFromList, onSampleChange }: { design: PosterDesign; sel: LayerKind; onSelect: (k: LayerKind) => void; onChange: (k: LayerKind, p: Partial<PosterLayer>) => void; sample: string; sampleRaw: string; /** true when the sample is the first named recipient's real name */ sampleFromList: boolean; onSampleChange: (v: string) => void }) {
-  const l = design[sel], set = (p: Partial<PosterLayer>) => onChange(sel, p), id = (n: string) => `pl-${sel}-${n}`;
+export function LayerControls({ design, sel, onSelect, onChange, sample, sampleRaw, sampleFromList, onSampleChange, idPrefix = "pl" }: { design: PosterDesign; sel: LayerKind; onSelect: (k: LayerKind) => void; onChange: (k: LayerKind, p: Partial<PosterLayer>) => void; sample: string; sampleRaw: string; /** true when the sample is the first named recipient's real name */ sampleFromList: boolean; onSampleChange: (v: string) => void; /** Distinguishes the ids when two copies are on screen (the page and the enlarged editor). */ idPrefix?: string }) {
+  const l = design[sel], set = (p: Partial<PosterLayer>) => onChange(sel, p), id = (n: string) => `${idPrefix}-${sel}-${n}`;
   return (
     <div className="mt-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <div role="tablist" aria-label="Poster text layers" className="grid grid-cols-2 gap-2">
@@ -109,9 +111,9 @@ export function LayerControls({ design, sel, onSelect, onChange, sample, sampleR
               <Input id={id("text")} maxLength={30} value={l.text} onChange={(e) => set({ text: e.target.value })} placeholder="To: " />
             </div>
             <div>
-              <label htmlFor="pl-sample" className={lbl}>Preview sample name</label>
-              {sampleFromList ? <p id="pl-sample" className="flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">{sample}</p>
-                : <Input id="pl-sample" maxLength={40} value={sampleRaw} onChange={(e) => onSampleChange(e.target.value)} placeholder="Anjali" />}
+              <label htmlFor={`${idPrefix}-sample`} className={lbl}>Preview sample name</label>
+              {sampleFromList ? <p id={`${idPrefix}-sample`} className="flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">{sample}</p>
+                : <Input id={`${idPrefix}-sample`} maxLength={40} value={sampleRaw} onChange={(e) => onSampleChange(e.target.value)} placeholder="Your Guest Name" />}
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-800 sm:col-span-2 dark:text-slate-100"><input type="checkbox" checked={l.showPlace} onChange={(e) => set({ showPlace: e.target.checked })} className="h-4 w-4" />Add the recipient&apos;s place after the name when the table has one (“To: Name, Place”)</label>
             <p className="text-[11px] text-slate-500 sm:col-span-2">The poster prints <b>label + recipient&apos;s name</b>, e.g. “{l.text}{sample}”. The name is added automatically for each recipient, so type only the label (like “To: ”). {sampleFromList ? "The preview uses the first named recipient in your table, or the one you pick with the eye icon." : "The sample name is only for this preview; add a recipient with a name in the table and the preview uses theirs."}</p>
@@ -136,8 +138,10 @@ export function LayerControls({ design, sel, onSelect, onChange, sample, sampleR
         </div>
         <div>
           <label htmlFor={id("font")} className={lbl}>Font</label>
-          <Select id={id("font")} value={l.font} onChange={(e) => set({ font: e.target.value as FontKey })}>{FONTS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</Select>
-          <p className="mt-1 text-[11px] text-slate-500">Malayalam, Hindi and Tamil names use Noto Sans automatically.</p>
+          <Select id={id("font")} value={l.font} onChange={(e) => set({ font: e.target.value as FontKey })}>
+            {FONT_GROUPS.map((g) => <optgroup key={g} label={g}>{FONTS.filter((f) => f.group === g).map((f) => <option key={f.key} value={f.key}>{f.label} ({f.family})</option>)}</optgroup>)}
+          </Select>
+          <p className="mt-1 text-[11px] text-slate-500">Malayalam, Hindi, Tamil, Kannada and Telugu text uses Noto Sans automatically.</p>
         </div>
         <div className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5 dark:bg-slate-800/60">
           <span className={lbl}>Text style</span>
@@ -158,6 +162,48 @@ export function LayerControls({ design, sel, onSelect, onChange, sample, sampleR
           <label htmlFor={id("fx")} className={lbl}>Effect</label>
           <Select id={id("fx")} value={l.effect} onChange={(e) => set({ effect: e.target.value as EffectKey })}>{EFFECTS.map((f) => <option key={f.key} value={f.key} disabled={!l.pill && BOX_EFFECTS.includes(f.key)}>{f.label}{!l.pill && BOX_EFFECTS.includes(f.key) ? " (needs a box)" : ""}</option>)}</Select>
           <p className="mt-1 text-[11px] text-slate-500">The preview animates; the WhatsApp poster is a still image with the same look baked in (glow, sticker outline, gradient pill or marker bar). Shimmer and Slide-In Highlight need a box, so they are only available With Box.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+/**
+ * Full-screen poster editor: the poster at a large editing size next to the same layer controls. It edits the same design state as the page,
+ * so dragging here and dragging in the small preview are one and the same. Esc, Done or a click on the backdrop closes it.
+ */
+export function PosterEditorModal({ open, onClose, src, aspect, design, sel, onSelect, onChange, sample, sampleRaw, samplePlace, sampleFromList, onSampleChange }: {
+  open: boolean; onClose: () => void; src: string; /** poster width / height */ aspect: number;
+  design: PosterDesign; sel: LayerKind; onSelect: (k: LayerKind) => void; onChange: (k: LayerKind, p: Partial<PosterLayer>) => void;
+  sample: string; sampleRaw: string; samplePlace: string; sampleFromList: boolean; onSampleChange: (v: string) => void;
+}) {
+  const done = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    done.current?.focus();
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [open, onClose]);
+  if (!open) return null;
+  const H = "min(82vh, 720px)";
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-2 sm:p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-label="Poster editor" className="flex max-h-[96vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+        <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-2.5 dark:border-slate-700">
+          <h2 className="mr-auto text-base font-bold text-slate-900 dark:text-white">Poster editor <span className="text-xs font-normal text-slate-500">Drag a layer to place it. Esc closes.</span></h2>
+          <button ref={done} type="button" onClick={onClose} className="rounded-lg bg-[#0A0B0D] px-4 py-1.5 text-sm font-bold text-white hover:bg-[#17181C] dark:bg-[#D12014] dark:hover:bg-[#E83E32]">Done</button>
+        </div>
+        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-3 sm:p-4 lg:grid-cols-[auto_1fr]">
+          <div className="mx-auto w-full" style={{ height: H, width: `min(100%, calc(${H} * ${aspect || 1}))` }}>
+            <PosterStage src={src} design={design} sel={sel} onSelect={onSelect} onChange={onChange} sample={sample} samplePlace={samplePlace} />
+          </div>
+          <div className="min-w-0 lg:max-h-[min(82vh,720px)] lg:overflow-y-auto lg:pr-1">
+            <LayerControls idPrefix="pm" design={design} sel={sel} onSelect={onSelect} onChange={onChange} sample={sample} sampleRaw={sampleRaw} sampleFromList={sampleFromList} onSampleChange={onSampleChange} />
+          </div>
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCheck, Download, ImagePlus, Loader2, Play, RotateCcw, Send, Square, X } from "lucide-react";
+import { CheckCheck, Maximize2, Download, ImagePlus, Loader2, Play, RotateCcw, Send, Square, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
@@ -9,7 +9,7 @@ import { CAMPAIGN_ACCEPT, CAMPAIGN_MEDIA, csvCell, DEFAULT_CAMPAIGN_TEMPLATE, DE
 import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { createClient } from "@/lib/supabase/client";
 import { CampaignRecipients, viewStatus, type CampaignRow } from "./campaign-recipients";
-import { LayerControls, PosterStage, type LayerKind } from "./poster-designer";
+import { LayerControls, PosterEditorModal, PosterStage, type LayerKind } from "./poster-designer";
 
 const card = "rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-slate-900";
 const lbl = "mb-1 block text-sm font-semibold text-slate-800 dark:text-slate-100";
@@ -24,6 +24,7 @@ export function CampaignSender() {
   const [template, setTemplate] = useState(DEFAULT_CAMPAIGN_TEMPLATE);
   const [design, setDesign] = useState<PosterDesign>(DEFAULT_DESIGN);
   const [sel, setSel] = useState<LayerKind>("to");
+  const [editorOpen, setEditorOpen] = useState(false);
   const [dims, setDims] = useState({ w: 1080, h: 1080 });
   const [bodyVar, setBodyVar] = useState(false);
   const [caption, setCaption] = useState("Hi {name}, check out our latest offer!");
@@ -46,11 +47,11 @@ export function CampaignSender() {
     rows.forEach((r) => { const v = viewStatus(r); if (v === "ready") c.ready++; else if (v === "sent") c.sent++; else if (v === "failed") c.failed++; else if (v === "invalid") c.invalid++; else c.active++; });
     return c;
   }, [rows]);
-  const [sampleInput, setSampleInput] = useState("Anjali");
+  const [sampleInput, setSampleInput] = useState("Your Guest Name");
   // The preview shows the recipient picked with the eye icon, else the first one with a name; only with no named rows does the editable sample name apply.
   const shownRow = rows.find((r) => r.id === previewId) ?? rows.find((r) => r.name.trim());
   const listName = shownRow?.name.trim() ?? "";
-  const sample = listName || sampleInput.trim() || "Customer Name";
+  const sample = listName || sampleInput.trim() || "Your Guest Name";
   const samplePlace = listName ? shownRow?.place.trim() ?? "" : "";
   const setLayer = (k: LayerKind, p: Partial<PosterLayer>) => setDesign((d) => ({ ...d, [k]: { ...d[k], ...p } }));
   const patch = (id: string, p: Partial<CampaignRow>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
@@ -205,12 +206,15 @@ export function CampaignSender() {
 
         <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="WhatsApp message preview">
           <div className={card}>
-            <h2 className="text-sm font-bold tracking-wide text-slate-500 uppercase">Live preview</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold tracking-wide text-slate-500 uppercase">Live preview</h2>
+              <button type="button" onClick={() => setEditorOpen(true)} disabled={!preview} title={preview ? "Open the poster at a large size" : "Upload a poster first"} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"><Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />Enlarge &amp; Edit</button>
+            </div>
             <div className="mt-3 rounded-2xl bg-[#E5DDD5] p-3 dark:bg-[#0B141A]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <div className="ml-auto max-w-[92%] rounded-xl rounded-tr-sm bg-[#D9FDD3] p-1.5 text-[#111B21] shadow-sm dark:bg-[#005C4B] dark:text-[#E9EDEF]">
                 {preview ? (
-                  <PosterStage src={preview} design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} samplePlace={samplePlace} />
+                  <PosterStage src={preview} design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} samplePlace={samplePlace} onExpand={() => setEditorOpen(true)} />
                 ) : <div className="flex h-40 items-center justify-center rounded-lg bg-black/10 text-xs opacity-70">Poster image (header)</div>}
                 <p className="px-1.5 pt-1.5 pb-0.5 text-[12px] leading-snug opacity-80">Template: <b>{template || DEFAULT_CAMPAIGN_TEMPLATE}</b> (image header). The approved template text appears here when delivered.</p>
                 {bodyVar && caption.trim() && <p className="px-1.5 pb-0.5 text-[13px] leading-snug break-words whitespace-pre-wrap">{caption.replace(/\{name\}/gi, sample).replace(/\{place\}/gi, samplePlace)}</p>}
@@ -221,6 +225,7 @@ export function CampaignSender() {
           </div>
         </aside>
       </div>
+      <PosterEditorModal open={editorOpen && !!preview} onClose={() => setEditorOpen(false)} src={preview} aspect={dims.w / dims.h} design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} sampleRaw={sampleInput} samplePlace={samplePlace} sampleFromList={!!listName} onSampleChange={setSampleInput} />
     </div>
   );
 }

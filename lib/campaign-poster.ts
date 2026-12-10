@@ -44,6 +44,7 @@ export async function renderPersonalizedPoster(p: { poster: Buffer; mime: string
   for (const { l, text } of layers) {
     const f = FONTS.find((x) => x.key === l.font) ?? FONTS[0];
     add(f.family, f.weight, text);
+    add("Noto Sans", 700, text); // Latin fallback for glyphs a decorative font lacks (digits, punctuation)
     const sc = SCRIPTS.find((s) => s.re.test(text));
     if (sc) add(sc.family, 700, text);
   }

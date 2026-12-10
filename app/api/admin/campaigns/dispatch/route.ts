@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { bodyVariable, CAMPAIGN_IMAGE_PATH, indianMobile, needsRender } from "@/lib/campaign";
+import { FONT_KEYS, bodyVariable, CAMPAIGN_IMAGE_PATH, indianMobile, needsRender } from "@/lib/campaign";
 import { renderPersonalizedPoster } from "@/lib/campaign-poster";
 import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { adminGate, NO_STORE } from "@/lib/custom-templates-server";
@@ -12,7 +12,7 @@ const fail = (status: number, error: string) => NextResponse.json({ error }, { s
 
 const layer = z.object({
   enabled: z.boolean(), text: z.string().max(120), x: z.number().min(0).max(100), y: z.number().min(0).max(100), size: z.number().min(12).max(64),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/), font: z.enum(["sans", "serif", "display", "script", "mono"]), effect: z.enum(["none", "glow", "pop", "shimmer", "highlight"]),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/), font: z.enum(FONT_KEYS), effect: z.enum(["none", "glow", "pop", "shimmer", "highlight"]),
   showPlace: z.boolean().default(true), pill: z.boolean(), shadow: z.boolean().default(true), pillColor: z.string().regex(/^#[0-9a-fA-F]{6}$/), pillOpacity: z.number().min(10).max(100),
 });
 
