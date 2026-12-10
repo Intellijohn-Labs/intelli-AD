@@ -5,9 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
-import { CAMPAIGN_ACCEPT, CAMPAIGN_MEDIA, composeCaption, csvCell, dedupe, indianMobile, MAX_CAMPAIGN_BYTES, MAX_RECIPIENTS, parseRecipients, type Recipient } from "@/lib/campaign";
+import { CAMPAIGN_ACCEPT, CAMPAIGN_MEDIA, csvCell, DEFAULT_CAMPAIGN_TEMPLATE, DEFAULT_DESIGN, needsRender, type PosterDesign, type PosterLayer, dedupe, indianMobile, MAX_CAMPAIGN_BYTES, MAX_RECIPIENTS, parseRecipients, type Recipient } from "@/lib/campaign";
 import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { createClient } from "@/lib/supabase/client";
+import { LayerControls, PosterStage, type LayerKind } from "./poster-designer";
 
 type Status = "queued" | "sending" | "sent" | "failed";
 interface Row extends Recipient { id: number; status: Status; error?: string; at?: string }
@@ -29,8 +30,12 @@ export function CampaignSender() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [mediaPath, setMediaPath] = useState(""); // uploaded path, kept while the same file is selected
+  const [template, setTemplate] = useState(DEFAULT_CAMPAIGN_TEMPLATE);
+  const [design, setDesign] = useState<PosterDesign>(DEFAULT_DESIGN);
+  const [sel, setSel] = useState<LayerKind>("to");
+  const [dims, setDims] = useState({ w: 1080, h: 1080 });
+  const [bodyVar, setBodyVar] = useState(false);
   const [caption, setCaption] = useState("Hi {name}, check out our latest offer!");
-  const [link, setLink] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [paste, setPaste] = useState("");
   const [mName, setMName] = useState("");
@@ -49,20 +54,24 @@ export function CampaignSender() {
     return () => window.removeEventListener("beforeunload", h);
   }, [running]);
 
-  const isVideo = file ? CAMPAIGN_MEDIA[file.type]?.kind === "video" : false;
   const counts = useMemo(() => {
     const c = { queued: 0, sending: 0, sent: 0, failed: 0 };
     rows.forEach((r) => c[r.status]++);
     return c;
   }, [rows]);
-  const sample = rows[0]?.name || "Rahul";
+  const sample = rows.find((r) => r.name)?.name || "Rahul";
+  const setLayer = (k: LayerKind, p: Partial<PosterLayer>) => setDesign((d) => ({ ...d, [k]: { ...d[k], ...p } }));
   const patch = (id: number, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
   function pickFile(f: File | undefined) {
     if (!f) return;
-    if (!CAMPAIGN_MEDIA[f.type]) return void toast.error("Use a PNG, JPG, WEBP image or an MP4 video.");
+    if (CAMPAIGN_MEDIA[f.type]?.kind !== "image") return void toast.error("Use a PNG, JPG or WEBP poster.");
     if (f.size > MAX_CAMPAIGN_BYTES) return void toast.error("Files can be up to 16 MB.");
-    setFile(f); setMediaPath(""); setPreview(URL.createObjectURL(f));
+    const url = URL.createObjectURL(f);
+    const probe = new Image();
+    probe.onload = () => setDims({ w: probe.naturalWidth || 1080, h: probe.naturalHeight || 1080 });
+    probe.src = url;
+    setFile(f); setMediaPath(""); setPreview(url);
   }
   function clearFile() { setFile(null); setMediaPath(""); setPreview(""); }
 
@@ -112,8 +121,9 @@ export function CampaignSender() {
 
   async function run() {
     if (running) return;
-    if (!caption.trim() && !file) return void toast.error("Add a caption or a poster / video first.");
-    if (link.trim() && !/^https?:\/\/\S+$/i.test(link.trim())) return void toast.error("The link must start with http:// or https://");
+    if (!file) return void toast.error("Upload the poster image first.");
+    if (!/^[a-z0-9_]{1,100}$/.test(template.trim())) return void toast.error("Template names use lowercase letters, digits and underscores.");
+    if (bodyVar && !caption.trim()) return void toast.error("Write the caption for body variable {{1}}, or switch that option off.");
     if (!rows.some((r) => r.status === "queued")) return void toast.error("No queued recipients.");
     setRunning(true); stop.current = false; setNote("");
     let path = "";
@@ -128,7 +138,7 @@ export function CampaignSender() {
       if (stop.current) break;
       patch(r.id, { status: "sending", error: undefined });
       try {
-        const res = await fetch("/api/admin/campaigns/dispatch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: r.phone, name: r.name, caption, link: link.trim(), ...(path ? { mediaPath: path } : {}) }) });
+        const res = await fetch("/api/admin/campaigns/dispatch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: r.phone, name: r.name, mediaPath: path, templateName: template.trim(), ...(needsRender(design, r.name) ? { design: { ...design, width: dims.w, height: dims.h } } : {}), ...(bodyVar ? { caption } : {}) }) });
         const j = await res.json().catch(() => ({}));
         if (res.ok && j.ok) patch(r.id, { status: "sent", at: new Date().toISOString() });
         else {
@@ -154,39 +164,40 @@ export function CampaignSender() {
   }
 
   const queuedCount = counts.queued;
-  const text = composeCaption(caption, link, sample);
 
   return (
     <div>
       <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-[-0.03em] text-slate-900 dark:text-white"><Send className="h-6 w-6" aria-hidden="true" /> WhatsApp Campaigns</h1>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Send a poster or promo video with your ad copy to a list of numbers through Waau WhatsApp. Internal admin tool: no wallet is charged. Messages go out one by one with a 3 to 6 second pause. Keep this tab open while sending.</p>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Send your poster to a list of numbers as the image header of an approved WhatsApp template (Waau Meta Cloud API). Internal admin tool: no wallet is charged. Messages go out one by one with a 3 to 6 second pause. Keep this tab open while sending.</p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <section className={card} aria-labelledby="c-media">
-            <h2 id="c-media" className="text-lg font-bold text-slate-900 dark:text-white">1. Poster / video and caption</h2>
+            <h2 id="c-media" className="text-lg font-bold text-slate-900 dark:text-white">1. Poster image and template</h2>
             <div className="mt-3">
               {file ? (
                 <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
-                  {isVideo ? <video src={preview} muted playsInline className="h-16 w-16 rounded object-cover" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={preview} alt="" className="h-16 w-16 rounded object-cover" />}
-                  <div className="min-w-0 flex-1 text-sm"><p className="truncate font-semibold text-slate-900 dark:text-white">{file.name}</p><p className="text-xs text-slate-500">{(file.size / 1048576).toFixed(1)} MB · {isVideo ? "Video" : "Image"}</p></div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}<img src={preview} alt="" className="h-16 w-16 rounded object-cover" />
+                  <div className="min-w-0 flex-1 text-sm"><p className="truncate font-semibold text-slate-900 dark:text-white">{file.name}</p><p className="text-xs text-slate-500">{(file.size / 1048576).toFixed(1)} MB · Image</p></div>
                   <button type="button" onClick={clearFile} disabled={running} aria-label="Remove file" className="rounded-md p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
                 </div>
               ) : (
                 <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 p-4 text-center text-sm font-semibold text-slate-700 hover:border-[#D12014] dark:border-slate-600 dark:text-slate-200">
-                  <ImagePlus className="h-6 w-6" aria-hidden="true" />Upload poster (PNG, JPG, WEBP) or video (MP4), up to 16 MB
+                  <ImagePlus className="h-6 w-6" aria-hidden="true" />Upload the poster image (PNG, JPG or WEBP), up to 16 MB
                   <input type="file" accept={CAMPAIGN_ACCEPT} className="sr-only" onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
                 </label>
               )}
             </div>
             <div className="mt-4">
-              <label htmlFor="c-caption" className={lbl}>Caption / ad copy</label>
-              <Textarea id="c-caption" rows={4} maxLength={1000} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Hi {name}, check out our latest offer!" />
-              <p className="mt-1 text-xs text-slate-500">Use <code>{"{name}"}</code> to insert each person&apos;s name (falls back to “there”). {caption.length}/1000</p>
+              <label htmlFor="c-template" className={lbl}>WhatsApp template</label>
+              <Input id="c-template" maxLength={100} value={template} onChange={(e) => setTemplate(e.target.value.toLowerCase())} disabled={running} autoCapitalize="none" spellCheck={false} />
+              <p className="mt-1 text-xs text-slate-500">Defaults to <code>{DEFAULT_CAMPAIGN_TEMPLATE}</code>: the approved Meta template with an image header. The poster is sent as that header. Meta templates carry their own text, so there is no caption or {"{name}"} here. Change this only to use another approved image-header template.</p>
             </div>
-            <div className="mt-4">
-              <label htmlFor="c-link" className={lbl}>Website / booking link (optional)</label>
-              <Input id="c-link" type="url" inputMode="url" maxLength={500} value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" />
+            <LayerControls design={design} sel={sel} onSelect={setSel} onChange={setLayer} />
+            <div className="mt-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={bodyVar} onChange={(e) => setBodyVar(e.target.checked)} className="h-4 w-4" />Send caption as body variable {"{{1}}"}</label>
+              <p className="mt-1 text-xs text-slate-500">Off by default: <code>adtest</code> has no body variable. Turn on only for a template that has {"{{1}}"} in its body.</p>
+              {bodyVar && <div className="mt-2"><label htmlFor="c-caption" className={lbl}>Caption (use {"{name}"} for each person&apos;s name)</label><Textarea id="c-caption" rows={3} maxLength={1000} value={caption} onChange={(e) => setCaption(e.target.value)} /></div>}
             </div>
           </section>
 
@@ -241,14 +252,17 @@ export function CampaignSender() {
           <div className={card}>
             <h2 className="text-sm font-bold tracking-wide text-slate-500 uppercase">Live preview</h2>
             <div className="mt-3 rounded-2xl bg-[#E5DDD5] p-3 dark:bg-[#0B141A]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <div className="ml-auto max-w-[92%] rounded-xl rounded-tr-sm bg-[#D9FDD3] p-1.5 text-[#111B21] shadow-sm dark:bg-[#005C4B] dark:text-[#E9EDEF]">
-                {preview && (isVideo ? <video src={preview} controls muted playsInline className="max-h-72 w-full rounded-lg object-cover" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={preview} alt="Poster preview" className="max-h-72 w-full rounded-lg object-cover" />)}
-                {text && <p className="px-1.5 pt-1.5 pb-0.5 text-[13.5px] leading-snug break-words whitespace-pre-wrap">{text}</p>}
-                {!preview && !text && <p className="p-2 text-xs opacity-60">Your message will appear here.</p>}
+                {preview ? (
+                  <PosterStage src={preview} design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} />
+                ) : <div className="flex h-40 items-center justify-center rounded-lg bg-black/10 text-xs opacity-70">Poster image (header)</div>}
+                <p className="px-1.5 pt-1.5 pb-0.5 text-[12px] leading-snug opacity-80">Template: <b>{template || DEFAULT_CAMPAIGN_TEMPLATE}</b> (image header). The approved template text appears here when delivered.</p>
+                {bodyVar && caption.trim() && <p className="px-1.5 pb-0.5 text-[13px] leading-snug break-words whitespace-pre-wrap">{caption.replace(/\{name\}/gi, sample)}</p>}
                 <p className="px-1.5 pb-0.5 text-right text-[10px] opacity-60">now <CheckCheck className="inline h-3 w-3 text-sky-500" aria-hidden="true" /></p>
               </div>
             </div>
-            <p className="mt-2 text-xs text-slate-500">Shown with “{sample}” as the name.</p>
+            <p className="mt-2 text-xs text-slate-500">Drag the name label on the poster to place it. Sample name “{sample}”: only recipients with a name get it printed.</p>
           </div>
         </aside>
       </div>

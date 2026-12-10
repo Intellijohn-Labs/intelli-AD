@@ -22,7 +22,7 @@ export function AiRoboAssistant() {
   const [open, setOpen] = useState(false), [hover, setHover] = useState(false), [thinking, setThinking] = useState(false);
   const [teaser, setTeaser] = useState(false), [teaserText, setTeaserText] = useState(NUDGES[0]), [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
-  const busy = useRef(false), seq = useRef(1), listRef = useRef<HTMLDivElement>(null), inputRef = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const greeted = useRef(false), busy = useRef(false), seq = useRef(1), listRef = useRef<HTMLDivElement>(null), inputRef = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // ── Drag to reposition: default is the bottom-right corner; a press that moves more than 5 px drags the robot (clamped inside the viewport), anything less is a click. ──
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null), [dragging, setDragging] = useState(false), [vp, setVp] = useState({ w: 1280, h: 800 });
   const btnRef = useRef<HTMLButtonElement>(null), drag = useRef<{ px: number; py: number; ox: number; oy: number; moved: boolean } | null>(null), last = useRef<{ x: number; y: number } | null>(null), suppress = useRef(false);
@@ -66,7 +66,8 @@ export function AiRoboAssistant() {
     if (!open) return;
     dismissTeaser(); setTimeout(() => inputRef.current?.focus(), 60);
     let off = false;
-    void loadSnap().then((sn) => { if (!off) setMsgs((m) => (m.length ? m : [{ id: seq.current++, from: "bot", text: GUIDE_GREETING(sn?.user?.balancePaise != null ? formatPaise(sn.user.balancePaise) : null) }])); });
+    // greeting is prepended, so a chip tapped before it loads still gets it above
+    void loadSnap().then((sn) => { if (!off) { if (greeted.current) return; greeted.current = true; const hello: Msg = { id: seq.current++, from: "bot", text: GUIDE_GREETING(sn?.user?.balancePaise != null ? formatPaise(sn.user.balancePaise) : null) }; setMsgs((m) => [hello, ...m]); } });
     return () => { off = true; };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [msgs, thinking]); // scrolls as soon as the typing bubble appears and again for the reply

@@ -5,9 +5,9 @@ import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { adminGate, NO_STORE } from "@/lib/custom-templates-server";
 
 export const dynamic = "force-dynamic";
-const body = z.object({ contentType: z.string().refine((t) => t in CAMPAIGN_MEDIA, "Use PNG, JPG, WEBP or MP4."), size: z.number().int().positive().max(MAX_CAMPAIGN_BYTES, "Files can be up to 16 MB.") });
+const body = z.object({ contentType: z.string().refine((t) => CAMPAIGN_MEDIA[t]?.kind === "image", "Use a PNG, JPG or WEBP poster."), size: z.number().int().positive().max(MAX_CAMPAIGN_BYTES, "Files can be up to 16 MB.") });
 
-/** Admin only: a one-time signed upload URL for a campaign poster / video (stored under campaigns/ in the public template bucket so WhatsApp can fetch it). */
+/** Admin only: a one-time signed upload URL for a campaign poster (stored under campaigns/ in the public template bucket so WhatsApp can fetch it). */
 export async function POST(req: Request) {
   const g = await adminGate(req);
   if ("error" in g) return g.error;

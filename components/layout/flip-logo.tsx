@@ -30,7 +30,7 @@ export function FlipLogo({ size, ring }: { size: number; ring: boolean }) {
 
   const f = (s: number) => size * s;
   const info = (s: number): ReactNode => {
-    const d = now ?? new Date(0);
+    const d = now ?? new Date(2000, 0, 1, 12, 0); // placeholder built from LOCAL parts so server (UTC) and browser (any zone) render identical text before mount
     const big = "font-extrabold leading-none tracking-tight text-white tabular-nums", small = "font-bold leading-none tracking-[0.18em] text-[#FF5A4D]";
     if (s === 1) { const h = d.getHours(), h12 = h % 12 || 12; return <><span className={big} style={{ fontSize: f(0.34) }}>{String(h12).padStart(2, "0")}:{String(d.getMinutes()).padStart(2, "0")}</span><span className={small} style={{ fontSize: f(0.2), marginTop: f(0.07) }}>{h < 12 ? "AM" : "PM"}</span></>; }
     if (s === 2) return <><span className={big} style={{ fontSize: f(0.46) }}>{String(d.getDate()).padStart(2, "0")}</span><span className={small} style={{ fontSize: f(0.21), marginTop: f(0.06) }}>{MON[d.getMonth()]}</span></>;

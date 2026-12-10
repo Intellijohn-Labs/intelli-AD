@@ -28,6 +28,38 @@ export async function sendViaWaau(p: { to: string; message: string; mediaUrl: st
   }
 }
 
+/**
+ * Admin campaigns: one approved Meta WhatsApp template with an image header, through the Waau Meta Cloud API (v19.0).
+ * POSTs the exact Meta payload to WAAU_CAMPAIGN_API_URL (falling back to WAAU_API_URL) with `Authorization: Bearer WAAU_API_KEY`.
+ * Separate from sendViaWaau, which the Invitation / Greeting studio keeps using unchanged.
+ */
+export async function sendWhatsAppTemplateCampaign(p: { to: string; imageUrl: string; templateName?: string; language?: string; /** Text for body variable {{1}}; omitted from the payload when empty. */ bodyText?: string }): Promise<{ ok: true; ref: string | null } | { ok: false; error: string; status?: number }> {
+  const url = process.env.WAAU_CAMPAIGN_API_URL || process.env.WAAU_API_URL, key = process.env.WAAU_API_KEY;
+  if (!url || !key) return { ok: false, error: "not-configured", status: 503 };
+  const name = p.templateName || process.env.WAAU_CAMPAIGN_TEMPLATE_NAME || "adtest";
+  const code = p.language || process.env.WAAU_CAMPAIGN_TEMPLATE_LANG || "en";
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        to: p.to, recipient_type: "individual", type: "template",
+        template: { language: { policy: "deterministic", code }, name, components: [{ type: "header", parameters: [{ type: "image", image: { link: p.imageUrl } }] }, ...(p.bodyText ? [{ type: "body", parameters: [{ type: "text", text: p.bodyText }] }] : [])] },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const raw = await res.text().catch(() => "");
+    let j: Record<string, unknown> | null = null;
+    try { j = JSON.parse(raw); } catch { /* non-JSON */ }
+    const metaErr = (j?.error as { message?: string } | undefined)?.message;
+    if (!res.ok || metaErr) return { ok: false, error: `Waau ${res.status}: ${(metaErr ?? raw).slice(0, 200)}`, status: res.status };
+    const msgs = j?.messages as { id?: string }[] | undefined;
+    return { ok: true, ref: String(msgs?.[0]?.id ?? j?.id ?? j?.message_id ?? "") || null };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Waau request failed" };
+  }
+}
+
 type N8nItem = { id: string; guestName: string; guestPlace: string; guestPhone: string; message: string; cardUrl: string; inviteUrl: string; mediaType: "image" | "video"; videoUrl?: string };
 
 /**
