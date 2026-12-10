@@ -229,7 +229,7 @@ export function CampaignSender() {
               {file ? (
                 <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
                   {/* eslint-disable-next-line @next/next/no-img-element */}<img src={preview} alt="" className="h-16 w-16 rounded object-cover" />
-                  <div className="min-w-0 flex-1 text-sm"><p className="truncate font-semibold text-slate-900 dark:text-white">{file.name}</p><p className="text-xs text-slate-500">{(file.size / 1048576).toFixed(1)} MB · Image</p></div>
+                  <div className="min-w-0 flex-1 text-sm"><p className="truncate font-semibold text-slate-900 dark:text-white">{file.name}</p><p className="text-xs text-slate-500 dark:text-slate-400">{(file.size / 1048576).toFixed(1)} MB · Image</p></div>
                   <button type="button" onClick={clearFile} disabled={running} aria-label="Remove file" className="rounded-md p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
                 </div>
               ) : (
@@ -242,12 +242,12 @@ export function CampaignSender() {
             <div className="mt-4">
               <label htmlFor="c-template" className={lbl}>WhatsApp template</label>
               <Input id="c-template" maxLength={100} value={template} onChange={(e) => setTemplate(e.target.value.toLowerCase())} disabled={running} autoCapitalize="none" spellCheck={false} />
-              <p className="mt-1 text-xs text-slate-500">Defaults to <code>{DEFAULT_CAMPAIGN_TEMPLATE}</code>: the approved Meta template with an image header. The poster is sent as that header. Meta templates carry their own text, so there is no caption or {"{name}"} here. Change this only to use another approved image-header template.</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Defaults to <code>{DEFAULT_CAMPAIGN_TEMPLATE}</code>: the approved Meta template with an image header. The poster is sent as that header. Meta templates carry their own text, so there is no caption or {"{name}"} here. Change this only to use another approved image-header template.</p>
             </div>
             <LayerControls design={design} sel={sel} onSelect={setSel} onChange={setLayer} sample={sample} sampleRaw={sampleInput} sampleFromList={!!listName} onSampleChange={setSampleInput} logo={logo} />
             <div className="mt-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
               <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={bodyVar} onChange={(e) => setBodyVar(e.target.checked)} className="h-4 w-4" />Send caption as body variable {"{{1}}"}</label>
-              <p className="mt-1 text-xs text-slate-500">Off by default: <code>adtest</code> has no body variable. Turn on only for a template that has {"{{1}}"} in its body.</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Off by default: <code>adtest</code> has no body variable. Turn on only for a template that has {"{{1}}"} in its body.</p>
               {bodyVar && <div className="mt-2"><label htmlFor="c-caption" className={lbl}>Caption (use {"{name}"} for each person&apos;s name)</label><Textarea id="c-caption" rows={3} maxLength={1000} value={caption} onChange={(e) => setCaption(e.target.value)} /></div>}
             </div>
           </section>
@@ -255,7 +255,7 @@ export function CampaignSender() {
           <section className={card} aria-labelledby="c-rec">
             <h2 id="c-rec" className="mb-3 text-lg font-bold text-slate-900 dark:text-white">2. Add recipients</h2>
             <CampaignRecipients rows={rows} onChange={setRows} busy={running} canSend={!!file} onSend={(r) => void sendRows([r])} onPreview={(r) => setPreviewId((cur) => (cur === r.id ? null : r.id))} previewId={previewId} />
-            <p className="mt-3 text-xs text-slate-500">Indian numbers are formatted as +91, duplicates are removed, and rows with a bad number are flagged until you fix them. No wallet is charged for campaign messages.</p>
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Indian numbers are formatted as +91, duplicates are removed, and rows with a bad number are flagged until you fix them. No wallet is charged for campaign messages.</p>
           </section>
 
           <section className={card} aria-labelledby="c-track">
@@ -296,14 +296,14 @@ export function CampaignSender() {
             })()}
             <p className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300" aria-live="polite">{rows.length} recipient{rows.length === 1 ? "" : "s"} · Ready {counts.ready} · In progress {counts.active} · Sent {counts.sent} · Failed {counts.failed}{counts.invalid ? ` · Invalid number ${counts.invalid}` : ""}</p>
             {note && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300" aria-live="polite">{note}</p>}
-            <p className="mt-1 text-xs text-slate-500">Safe mode sends one message at a time with a 3 to 6 second pause; Fast mode sends small chunks at once. Keep this tab open while sending. Each row also has its own Send button for a single test.</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Safe mode sends one message at a time with a 3 to 6 second pause; Fast mode sends small chunks at once. Keep this tab open while sending. Each row also has its own Send button for a single test.</p>
           </section>
         </div>
 
         <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="WhatsApp message preview">
           <div className={card}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold tracking-wide text-slate-500 uppercase">Live preview</h2>
+              <h2 className="text-sm font-bold tracking-wide text-slate-500 dark:text-slate-400 uppercase">Live preview</h2>
               <button type="button" onClick={() => setEditorOpen(true)} disabled={!preview} title={preview ? "Open the poster at a large size" : "Upload a poster first"} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"><Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />Enlarge &amp; Edit</button>
             </div>
             <div className="mt-3 rounded-2xl bg-[#E5DDD5] p-3 dark:bg-[#0B141A]">
@@ -317,7 +317,7 @@ export function CampaignSender() {
                 <p className="px-1.5 pb-0.5 text-right text-[10px] opacity-60">now <CheckCheck className="inline h-3 w-3 text-sky-500" aria-hidden="true" /></p>
               </div>
             </div>
-            <p className="mt-2 text-xs text-slate-500">Drag a layer on the poster to place it. Previewing {listName ? <b>{sample}{samplePlace ? `, ${samplePlace}` : ""}</b> : <>the sample name “{sample}”</>}; use the eye icon on a row to preview that recipient.</p>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Drag a layer on the poster to place it. Previewing {listName ? <b>{sample}{samplePlace ? `, ${samplePlace}` : ""}</b> : <>the sample name “{sample}”</>}; use the eye icon on a row to preview that recipient.</p>
           </div>
         </aside>
       </div>

@@ -174,7 +174,7 @@ export function PosterStudio({ open, onClose, src, aspect, design, onChange, onR
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={logo.busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) logo.onFile(f); e.target.value = ""; }} />
             </label>
             {hasLogo && <button type="button" onClick={logo.onRemove} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50 dark:border-red-500/30 dark:text-red-300"><Trash2 className="h-3 w-3" />Remove</button>}
-            <span className="text-[10px] text-slate-500">PNG, JPG, WebP · 2 MB</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400">PNG, JPG, WebP · 2 MB</span>
           </div>
         )}
       </li>
@@ -271,10 +271,10 @@ export function PosterStudio({ open, onClose, src, aspect, design, onChange, onR
                     <input id="st-prefix" maxLength={30} value={design.to.text} onChange={(e) => edit("to", { text: e.target.value })} className={`${sel8} w-full`} /></div>
                   <div><label htmlFor="st-sample" className="mb-1 block font-semibold text-slate-800 dark:text-slate-100">Preview sample name</label>
                     {sampleFromList ? <p id="st-sample" className={`${sel8} flex w-full items-center`}>{sample}</p> : <input id="st-sample" maxLength={40} value={sampleRaw} placeholder="Your Guest Name" onChange={(e) => onSampleChange(e.target.value)} className={`${sel8} w-full`} />}
-                    <p className="mt-1 text-[10px] text-slate-500">Preview only. Each recipient&apos;s own name is printed.</p></div>
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Preview only. Each recipient&apos;s own name is printed.</p></div>
                   <div><label htmlFor="st-footer" className="mb-1 block font-semibold text-slate-800 dark:text-slate-100">Footer text</label>
                     <input id="st-footer" maxLength={120} value={design.footer.text} onChange={(e) => edit("footer", { text: e.target.value, enabled: true })} placeholder="Company · phone · website" className={`${sel8} w-full`} />
-                    <p className="mt-1 text-[10px] text-slate-500">{"{name}"} and {"{place}"} are replaced. Double-click a text layer on the poster to edit it in place.</p></div>
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">{"{name}"} and {"{place}"} are replaced. Double-click a text layer on the poster to edit it in place.</p></div>
                   <label className="flex items-center gap-2 text-slate-800 dark:text-slate-100"><input type="checkbox" checked={design.to.showPlace} onChange={(e) => edit("to", { showPlace: e.target.checked })} />Add “, Place” after the name</label>
                 </div>
               )}
@@ -282,7 +282,7 @@ export function PosterStudio({ open, onClose, src, aspect, design, onChange, onR
                 <div className="space-y-2 text-xs">
                   <p className="font-semibold text-slate-800 dark:text-slate-100">Place {NAMES[sel]}</p>
                   <div className="grid grid-cols-2 gap-1.5">{PRESETS.map((p) => <button key={p.label} type="button" className={bar} onClick={() => edit(sel, { x: p.x, y: p.y }, `${sel}:preset`)}>{p.label}</button>)}</div>
-                  <p className="text-[10px] text-slate-500">Drag on the poster, use the arrow keys (0.5%, Shift 2%) or the align buttons above. Magenta lines show the centre and the 5% safe margins.</p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">Drag on the poster, use the arrow keys (0.5%, Shift 2%) or the align buttons above. Magenta lines show the centre and the 5% safe margins.</p>
                 </div>
               )}
             </div>
@@ -291,7 +291,7 @@ export function PosterStudio({ open, onClose, src, aspect, design, onChange, onR
           {/* Canvas */}
           <div className="relative min-h-0 flex-1 overflow-auto p-3">
             <div className="m-auto" style={{ width: posterW }}>
-              <div ref={poster} className="relative overflow-visible rounded-sm bg-white shadow-xl select-none [container-type:inline-size]" onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).tagName === "IMG") setEditing(null); }}>
+              <div ref={poster} className="relative overflow-visible rounded-sm shadow-xl select-none [container-type:inline-size]" style={{ background: "#ffffff" }} onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).tagName === "IMG") setEditing(null); }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={src} alt="Poster" draggable={false} className="block h-auto w-full" />
                 {guides.x.map((x) => <span key={`gx${x}`} aria-hidden="true" className="pointer-events-none absolute top-0 bottom-0 z-20 w-px" style={{ left: `${x}%`, background: GUIDE }} />)}

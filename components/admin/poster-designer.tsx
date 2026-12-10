@@ -124,7 +124,7 @@ function TextFields({ design, sel, onChange, sample, sampleRaw, sampleFromList, 
               : <Input id={`${idPrefix}-sample`} maxLength={40} value={sampleRaw} onChange={(e) => onSampleChange(e.target.value)} placeholder="Your Guest Name" />}
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-800 sm:col-span-2 dark:text-slate-100"><input type="checkbox" checked={l.showPlace} onChange={(e) => set({ showPlace: e.target.checked })} className="h-4 w-4" />Add the recipient&apos;s place after the name when the table has one (“To: Name, Place”)</label>
-          <p className="text-[11px] text-slate-500 sm:col-span-2">The poster prints <b>label + recipient&apos;s name</b>, e.g. “{l.text}{sample}”. The name is added automatically for each recipient, so type only the label (like “To: ”). {sampleFromList ? "The preview uses the first named recipient in your table, or the one you pick with the eye icon." : "The sample name is only for this preview; add a recipient with a name in the table and the preview uses theirs."}</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 sm:col-span-2">The poster prints <b>label + recipient&apos;s name</b>, e.g. “{l.text}{sample}”. The name is added automatically for each recipient, so type only the label (like “To: ”). {sampleFromList ? "The preview uses the first named recipient in your table, or the one you pick with the eye icon." : "The sample name is only for this preview; add a recipient with a name in the table and the preview uses theirs."}</p>
         </>
       ) : (
         <div className="sm:col-span-2">
@@ -149,7 +149,7 @@ function TextFields({ design, sel, onChange, sample, sampleRaw, sampleFromList, 
         <Select id={id("font")} value={l.font} onChange={(e) => set({ font: e.target.value as FontKey })}>
           {FONT_GROUPS.map((g) => <optgroup key={g} label={g}>{FONTS.filter((f) => f.group === g).map((f) => <option key={f.key} value={f.key}>{f.label} ({f.family})</option>)}</optgroup>)}
         </Select>
-        <p className="mt-1 text-[11px] text-slate-500">Malayalam, Hindi, Tamil, Kannada and Telugu text uses Noto Sans automatically.</p>
+        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Malayalam, Hindi, Tamil, Kannada and Telugu text uses Noto Sans automatically.</p>
       </div>
       <div className="sm:col-span-2">
         <span className={lbl}>Font weight</span>
@@ -176,7 +176,7 @@ function TextFields({ design, sel, onChange, sample, sampleRaw, sampleFromList, 
       <div className="sm:col-span-2">
         <label htmlFor={id("fx")} className={lbl}>Effect</label>
         <Select id={id("fx")} value={l.effect} onChange={(e) => set({ effect: e.target.value as EffectKey })}>{EFFECTS.map((f) => <option key={f.key} value={f.key} disabled={!l.pill && BOX_EFFECTS.includes(f.key)}>{f.label}{!l.pill && BOX_EFFECTS.includes(f.key) ? " (needs a box)" : ""}</option>)}</Select>
-        <p className="mt-1 text-[11px] text-slate-500">The preview animates; the WhatsApp poster is a still image with the same look baked in (glow, sticker outline, gradient pill or marker bar). Shimmer and Slide-In Highlight need a box, so they are only available With Box.</p>
+        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">The preview animates; the WhatsApp poster is a still image with the same look baked in (glow, sticker outline, gradient pill or marker bar). Shimmer and Slide-In Highlight need a box, so they are only available With Box.</p>
       </div>
     </div>
   );
@@ -200,7 +200,7 @@ function LogoFields({ design, onChange, logo, idPrefix }: { design: PosterDesign
           </label>
           {has && <button type="button" onClick={logo.onRemove} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 dark:border-red-500/30 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Remove</button>}
         </div>
-        <p className="mt-1 text-[11px] text-slate-500">PNG, JPG or WebP up to {LOGO_MAX_BYTES / 1048576} MB. The logo is always shown as a circle (a square logo works best; wide ones lose their sides). It turns on automatically once uploaded.</p>
+        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">PNG, JPG or WebP up to {LOGO_MAX_BYTES / 1048576} MB. The logo is always shown as a circle (a square logo works best; wide ones lose their sides). It turns on automatically once uploaded.</p>
       </div>
       {has && (
         <>
@@ -213,7 +213,7 @@ function LogoFields({ design, onChange, logo, idPrefix }: { design: PosterDesign
           <div className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5 dark:bg-slate-800/60">
             <span className={lbl}>Frame behind the logo</span>
             <div role="group" aria-label="Logo frame" className="grid grid-cols-3 gap-2">{FRAMES.map((f) => <Button key={f.k} size="sm" variant={l.frame === f.k ? "primary" : "secondary"} aria-pressed={l.frame === f.k} onClick={() => set({ frame: f.k })}>{f.label}</Button>)}</div>
-            <p className="mt-1 text-[11px] text-slate-500">A white pill helps dark logos on dark posters; a dark pill helps white logos on bright ones.</p>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">A white pill helps dark logos on dark posters; a dark pill helps white logos on bright ones.</p>
           </div>
         </>
       )}
@@ -234,7 +234,7 @@ export function LayerControls({ design, sel, onSelect, onChange, sample, sampleR
           </div>
         ))}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Drag any layer on the poster preview to place it. Recipients without a name only get the To layer skipped; the Footer and the logo are still printed.</p>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Drag any layer on the poster preview to place it. Recipients without a name only get the To layer skipped; the Footer and the logo are still printed.</p>
       {sel === "logo" ? <LogoFields design={design} onChange={onChange} logo={logo} idPrefix={idPrefix} /> : <TextFields design={design} sel={sel} onChange={onChange} sample={sample} sampleRaw={sampleRaw} sampleFromList={sampleFromList} onSampleChange={onSampleChange} idPrefix={idPrefix} />}
     </div>
   );

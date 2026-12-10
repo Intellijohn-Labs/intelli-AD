@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { AdminThemeToggle } from "./admin-theme";
 
 
 /** The admin portal's own header: logo, admin badge, a back-to-modules button inside any section, signed-in email and Sign Out. The modules themselves are cards on /admin. */
@@ -22,6 +23,7 @@ export function AdminHeader({ email }: { email: string }) {
           <Link href="/admin" data-admin-back className="touch-comfort inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs font-bold text-slate-100 transition-colors hover:bg-white/10"><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> All Modules</Link>
         )}
         <div className="ml-auto flex items-center gap-3">
+          <AdminThemeToggle />
           <span className="hidden max-w-[16rem] truncate text-xs text-slate-600 sm:block dark:text-slate-300" title={email}>{email}</span>
           <button type="button" disabled={busy} onClick={() => { setBusy(true); void signOut(); }} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800">
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <LogOut className="h-3.5 w-3.5" aria-hidden="true" />}Sign Out
