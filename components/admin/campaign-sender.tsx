@@ -14,6 +14,22 @@ import { LayerControls, PosterStage, type LayerKind, type LogoControl } from "./
 
 const card = "rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-slate-900";
 const lbl = "mb-1 block text-sm font-semibold text-slate-800 dark:text-slate-100";
+type Speed = "safe" | "fast";
+/** Baseline cost of one recipient (render + upload + API send): ~0.5 s with a personalised poster, ~0.25 s when the shared poster is reused. */
+const BASE_PERSONAL = 0.5, BASE_STATIC = 0.25, SAFE_PAUSE = 4.5 /* mean of the 3 to 6 s pause */, FAST_CHUNK = 5, FAST_PARALLEL = 3, FAST_PAUSE = 0.4;
+/** "~45 sec", "~8 min 20 sec", "~1 hr 23 min". */
+function fmtDuration(sec: number): string {
+  const t = Math.max(1, Math.round(sec));
+  if (t < 60) return `~${t} sec`;
+  if (t < 3600) { const m = Math.floor(t / 60), r = t % 60; return `~${m} min${r ? ` ${r} sec` : ""}`; }
+  const h = Math.floor(t / 3600), m = Math.round((t % 3600) / 60);
+  return `~${h} hr${m ? ` ${m} min` : ""}`;
+}
+/** Estimated seconds to send `n` recipients, `p` of them with a personalised poster, in the chosen mode. */
+function estimateSeconds(n: number, p: number, speed: Speed): number {
+  const work = p * BASE_PERSONAL + (n - p) * BASE_STATIC;
+  return speed === "safe" ? work + Math.max(0, n - 1) * SAFE_PAUSE : work / FAST_PARALLEL + Math.max(0, Math.ceil(n / FAST_CHUNK) - 1) * FAST_PAUSE + Math.ceil(n / FAST_CHUNK) * 0.3;
+}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Safe pacing: 3 - 6 s (randomised) between messages so WhatsApp doesn't see a burst. */
 const pace = () => 3000 + Math.random() * 3000;
@@ -33,11 +49,16 @@ export function CampaignSender() {
   const [caption, setCaption] = useState("Hi {name}, check out our latest offer!");
   const [rows, setRows] = useState<CampaignRow[]>([]);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [speed, setSpeed] = useState<Speed>("safe");
+  const [prog, setProg] = useState<{ total: number; done: number; sent: number; failed: number; personal: number; stamps: number[]; start: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [running, setRunning] = useState(false);
   const [note, setNote] = useState("");
   const stop = useRef(false);
+  const stopsRun = useRef(false); // set when a failure affects every message (auth / configuration), so the batch stops
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  useEffect(() => { if (!running) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [running]);
   useEffect(() => {
     if (!running) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -127,7 +148,7 @@ export function CampaignSender() {
   /** One recipient: Generating… (draws their name / footer on the poster) then Sending… (the template message). Returns false on an error that affects every message. */
   async function sendOne(r: CampaignRow, path: string): Promise<boolean> {
     const base = { phone: r.phone, name: r.name.trim(), place: r.place.trim(), templateName: template.trim(), ...(bodyVar ? { caption } : {}) };
-    const fail = (error: string, status: number, diag?: SendDiag) => { patch(r.id, { status: "failed", error, diag, at: new Date().toISOString() }); return ![401, 403, 503].includes(status); };
+    const fail = (error: string, status: number, diag?: SendDiag) => { patch(r.id, { status: "failed", error, diag, at: new Date().toISOString() }); if ([401, 403, 503].includes(status)) stopsRun.current = true; return false; };
     try {
       let use = path;
       if (needsRender(design, r.name, r.place)) {
@@ -148,16 +169,35 @@ export function CampaignSender() {
   /** Sends the given rows one after another (3 to 6 s apart); a single row goes out immediately. */
   async function sendRows(list: CampaignRow[]) {
     if (running || !list.length) return;
-    setRunning(true); stop.current = false; setNote("");
+    setRunning(true); stop.current = false; stopsRun.current = false; setNote("");
     const path = await prepare();
     if (!path) return void setRunning(false);
-    let first = true, refused = false;
-    for (const r of list) {
-      if (stop.current) break;
-      if (!first) await sleep(pace());
-      first = false;
-      if (stop.current) break;
-      if (!(await sendOne(r, path))) { stop.current = true; refused = true; setNote("Stopped: the request was refused (check you are signed in as admin and Waau is configured). Remaining recipients are unchanged."); }
+    const personal = list.filter((r) => needsRender(design, r.name, r.place)).length;
+    setProg({ total: list.length, done: 0, sent: 0, failed: 0, personal, stamps: [], start: Date.now() });
+    setNow(Date.now());
+    let refused = false;
+    const run = async (r: CampaignRow) => {
+      const ok = await sendOne(r, path);
+      setProg((p) => p && { ...p, done: p.done + 1, sent: p.sent + (ok ? 1 : 0), failed: p.failed + (ok ? 0 : 1), stamps: [...p.stamps, Date.now()].slice(-30) });
+      return ok;
+    };
+    const refuse = () => { stop.current = true; refused = true; setNote("Stopped: the request was refused (check you are signed in as admin and Waau is configured). Remaining recipients are unchanged."); };
+    if (speed === "safe" || list.length === 1) {
+      let first = true;
+      for (const r of list) {
+        if (stop.current) break;
+        if (!first) await sleep(pace());
+        first = false;
+        if (stop.current) break;
+        if (!(await run(r)) && stopsRun.current) refuse();
+      }
+    } else {
+      // Fast: small concurrent chunks, so the page updates as each chunk lands instead of waiting for the whole list.
+      for (let i = 0; i < list.length && !stop.current; i += FAST_CHUNK) {
+        if (i > 0) await sleep(FAST_PAUSE * 1000);
+        const res = await Promise.all(list.slice(i, i + FAST_CHUNK).map(run));
+        if (res.includes(false) && stopsRun.current) refuse();
+      }
     }
     setRunning(false);
     if (stop.current && !refused) setNote("Stopped. Unsent recipients are still Ready; press Send All to continue.");
@@ -223,13 +263,40 @@ export function CampaignSender() {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {!running ? <Button onClick={sendAll} disabled={counts.ready === 0}><Play className="h-4 w-4" aria-hidden="true" />Send All ({counts.ready} ready)</Button>
                 : <Button variant="secondary" onClick={() => { stop.current = true; }}><Square className="h-4 w-4" aria-hidden="true" />Stop after this message</Button>}
-              {running && <Loader2 className="h-4 w-4 animate-spin text-slate-500" aria-label="Sending" />}
               <Button variant="secondary" onClick={retryFailed} disabled={running || counts.failed === 0}><RotateCcw className="h-4 w-4" aria-hidden="true" />Retry Failed ({counts.failed})</Button>
               <Button variant="secondary" onClick={downloadReport} disabled={rows.length === 0}><Download className="h-4 w-4" aria-hidden="true" />Download CSV Report</Button>
             </div>
+            {!running && counts.ready > 0 && (() => {
+              const readyRows = rows.filter((r) => viewStatus(r) === "ready"), p = readyRows.filter((r) => needsRender(design, r.name, r.place)).length, n = readyRows.length;
+              const kind = p === n ? "personalized posters" : p === 0 ? "messages (shared poster)" : `messages (${p.toLocaleString("en-IN")} personalized)`;
+              return <p className="mt-2 text-xs text-slate-600 dark:text-slate-300" aria-live="polite">Estimated time for <b>{n.toLocaleString("en-IN")} {kind}</b>: <b>{fmtDuration(estimateSeconds(n, p, speed))}</b>{speed === "safe" ? " (includes the 3 to 6 second safety pause between messages)" : ""}</p>;
+            })()}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <label htmlFor="c-speed" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Sending speed</label>
+              <select id="c-speed" value={speed} disabled={running} onChange={(e) => setSpeed(e.target.value as Speed)} className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+                <option value="safe">Safe: one at a time, 3 to 6 s pause (recommended)</option>
+                <option value="fast">Fast: {FAST_CHUNK} at a time, short pause</option>
+              </select>
+            </div>
+            {prog && (() => {
+              const pct = Math.round((prog.done / prog.total) * 100), phase = rows.some((r) => r.status === "generating") ? "Generating…" : "Sending…";
+              // ETA: rolling average gap between the last completions; the baseline estimate stands in for the first few.
+              const st = prog.stamps, gaps = st.length >= 3 ? (st[st.length - 1] - st[0]) / (st.length - 1) / 1000 : 0;
+              const left = prog.total - prog.done, base = estimateSeconds(prog.total, prog.personal, speed) / prog.total;
+              const eta = Math.max(0, left * (gaps || base) - (st.length ? (now - st[st.length - 1]) / 1000 : 0));
+              const label = prog.personal ? "posters generated & sent" : "messages sent";
+              return (
+                <div className="mt-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700" role="status" aria-live="polite">
+                  {running && <p className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{phase}</p>}
+                  <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-200">{prog.sent.toLocaleString("en-IN")} / {prog.total.toLocaleString("en-IN")} {label} ({pct}%){prog.failed ? ` · ${prog.failed.toLocaleString("en-IN")} failed` : ""}</p>
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div className="h-full rounded-full bg-[#25D366] transition-[width] duration-300" style={{ width: `${pct}%` }} /></div>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{running ? (left > 0 ? `${fmtDuration(eta)} remaining` : "Finishing…") : prog.done >= prog.total ? `Done in ${fmtDuration(((st[st.length - 1] ?? prog.start) - prog.start) / 1000).replace("~", "")}` : "Stopped"}</p>
+                </div>
+              );
+            })()}
             <p className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300" aria-live="polite">{rows.length} recipient{rows.length === 1 ? "" : "s"} · Ready {counts.ready} · In progress {counts.active} · Sent {counts.sent} · Failed {counts.failed}{counts.invalid ? ` · Invalid number ${counts.invalid}` : ""}</p>
             {note && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300" aria-live="polite">{note}</p>}
-            <p className="mt-1 text-xs text-slate-500">Messages go out one at a time with a 3 to 6 second pause. Keep this tab open while sending. Each row also has its own Send button for a single test.</p>
+            <p className="mt-1 text-xs text-slate-500">Safe mode sends one message at a time with a 3 to 6 second pause; Fast mode sends small chunks at once. Keep this tab open while sending. Each row also has its own Send button for a single test.</p>
           </section>
         </div>
 
