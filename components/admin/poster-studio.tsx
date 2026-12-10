@@ -3,7 +3,7 @@
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ImagePlus, Layers, Loader2, Minus, Plus, Redo2, Trash2, Type, Undo2, Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
 import { Select } from "@/components/ui/field";
-import { BOX_EFFECTS, EFFECTS, FONTS, layerCss, layerText, logoCss, REF_WIDTH, SWATCHES, type EffectKey, type FontKey, type LayerPatch, type PosterDesign } from "@/lib/campaign";
+import { BOX_EFFECTS, EFFECTS, FONTS, layerCss, layerText, logoCss, REF_WIDTH, snapWeight, SWATCHES, WEIGHTS, type EffectKey, type FontKey, type LayerPatch, type PosterDesign } from "@/lib/campaign";
 import { FONT_GROUPS, type LayerKind, type LogoControl } from "./poster-designer";
 
 const NAMES: Record<LayerKind, string> = { to: "To: {Name}", footer: "Footer", logo: "Footer Logo" };
@@ -195,6 +195,10 @@ export function PosterStudio({ open, onClose, src, aspect, design, onChange, onR
               <select aria-label="Font family" className={`${sel8} max-w-44`} value={l.font} onChange={(e) => edit(sel, { font: e.target.value as FontKey })}>
                 {FONT_GROUPS.map((g) => <optgroup key={g} label={g}>{FONTS.filter((f) => f.group === g).map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</optgroup>)}
               </select>
+              <button type="button" className={`${bar} w-8 justify-center font-extrabold ${snapWeight(l.font, l.weight) >= 700 ? barOn : ""}`} aria-pressed={snapWeight(l.font, l.weight) >= 700} title="Bold" aria-label="Bold" onClick={() => edit(sel, { weight: snapWeight(l.font, l.weight) >= 700 ? 400 : 700 })}>B</button>
+              <select aria-label="Font weight" className={sel8} value={l.weight} onChange={(e) => edit(sel, { weight: Number(e.target.value) })} title={snapWeight(l.font, l.weight) !== l.weight ? `This font has no ${l.weight}; ${snapWeight(l.font, l.weight)} is used` : undefined}>
+                {WEIGHTS.map((o) => <option key={o.w} value={o.w}>{o.label}</option>)}
+              </select>
               <div className="inline-flex items-center gap-0.5" role="group" aria-label="Font size">
                 <button type="button" className={bar} aria-label="Smaller" onClick={() => edit(sel, { size: clamp(l.size - 1, 12, 64) }, `${sel}:size`)}><Minus className="h-3.5 w-3.5" /></button>
                 <input aria-label="Font size in px" type="number" min={12} max={64} value={l.size} onChange={(e) => edit(sel, { size: clamp(Math.round(Number(e.target.value) || 12), 12, 64) }, `${sel}:size`)} className={`${sel8} w-14 text-center`} />
@@ -233,9 +237,6 @@ export function PosterStudio({ open, onClose, src, aspect, design, onChange, onR
                 <input type="range" aria-label="Logo opacity" min={20} max={100} step={5} value={lg.opacity} disabled={!hasLogo} onChange={(e) => edit("logo", { opacity: Number(e.target.value) }, "logo:opacity")} className="w-24" /></label>
               <select aria-label="Backdrop frame" className={sel8} value={lg.frame} disabled={!hasLogo} onChange={(e) => edit("logo", { frame: e.target.value as "none" | "white" | "dark" })}>
                 <option value="none">Frame: None</option><option value="white">Frame: White Pill</option><option value="dark">Frame: Dark Pill</option>
-              </select>
-              <select aria-label="Corner shape" className={sel8} value={lg.radius} disabled={!hasLogo} onChange={(e) => edit("logo", { radius: e.target.value as "square" | "rounded" | "circle" })}>
-                <option value="square">Corners: Square</option><option value="rounded">Corners: Rounded</option><option value="circle">Corners: Circle</option>
               </select>
             </>
           )}

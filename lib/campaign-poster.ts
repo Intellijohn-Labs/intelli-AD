@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { createElement as h, type ReactElement } from "react";
-import { FONTS, layerCss, layerText, logoCss, REF_WIDTH, type PosterDesign, type PosterLayer } from "./campaign";
+import { FONTS, snapWeight, layerCss, layerText, logoCss, REF_WIDTH, type PosterDesign, type PosterLayer } from "./campaign";
 
 /** Output width cap: keeps the PNG small enough for WhatsApp (5 MB image limit). */
 const MAX_W = 1080;
@@ -10,7 +10,7 @@ const SCRIPTS: { re: RegExp; family: string }[] = [
   { re: /[ಀ-೿]/, family: "Noto Sans Kannada" }, { re: /[ఀ-౿]/, family: "Noto Sans Telugu" },
 ];
 
-type FontData = { name: string; data: ArrayBuffer; weight: 400 | 700; style: "normal" };
+type FontData = { name: string; data: ArrayBuffer; weight: 300 | 400 | 500 | 700 | 800; style: "normal" };
 
 /** A TTF for the given Google font family, subset to the characters needed (Google serves TTF to clients it doesn't recognise). */
 async function loadFont(family: string, weight: number, text: string): Promise<FontData | null> {
@@ -21,7 +21,7 @@ async function loadFont(family: string, weight: number, text: string): Promise<F
     const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
     if (!url) return null;
     const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    return r.ok ? { name: family, data: await r.arrayBuffer(), weight: weight as 400 | 700, style: "normal" } : null;
+    return r.ok ? { name: family, data: await r.arrayBuffer(), weight: weight as FontData["weight"], style: "normal" } : null;
   } catch { return null; }
 }
 
@@ -43,10 +43,11 @@ export async function renderPersonalizedPoster(p: { poster: Buffer; mime: string
   const add = (family: string, weight: number, text: string) => { const k = `${family}:${weight}`; const e = need.get(k); need.set(k, { family, weight, text: (e?.text ?? "") + text }); };
   for (const { l, text } of layers) {
     const f = FONTS.find((x) => x.key === l.font) ?? FONTS[0];
-    add(f.family, f.weight, text);
-    add("Noto Sans", 700, text); // Latin fallback for glyphs a decorative font lacks (digits, punctuation)
+    const sw = snapWeight(l.font, l.weight);
+    add(f.family, sw, text);
+    add("Noto Sans", sw, text); // Latin fallback for glyphs a decorative font lacks (digits, punctuation)
     const sc = SCRIPTS.find((s) => s.re.test(text));
-    if (sc) add(sc.family, 700, text);
+    if (sc) add(sc.family, sw, text);
   }
   const fonts = (await Promise.all([...need.values()].map((n) => loadFont(n.family, n.weight, [...new Set(n.text)].join(""))))).filter((f): f is FontData => !!f);
   const have = new Set(fonts.map((f) => f.name));

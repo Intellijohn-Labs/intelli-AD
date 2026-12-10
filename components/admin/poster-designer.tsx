@@ -4,7 +4,7 @@ import { ImagePlus, Loader2, Maximize2, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
-import { BOX_EFFECTS, EFFECTS, FONTS, FONTS_HREF, layerCss, layerText, LAYER_PRESETS, logoCss, LOGO_MAX_BYTES, REF_WIDTH, SWATCHES, type EffectKey, type FontKey, type LayerPatch, type PosterDesign, type PosterLayer } from "@/lib/campaign";
+import { BOX_EFFECTS, EFFECTS, FONTS, FONTS_HREF, snapWeight, WEIGHTS, layerCss, layerText, LAYER_PRESETS, logoCss, LOGO_MAX_BYTES, REF_WIDTH, SWATCHES, type EffectKey, type FontKey, type LayerPatch, type PosterDesign, type PosterLayer } from "@/lib/campaign";
 
 export type LayerKind = "to" | "footer" | "logo";
 /** The footer logo's preview URL (a local object URL) and its upload actions. */
@@ -151,6 +151,13 @@ function TextFields({ design, sel, onChange, sample, sampleRaw, sampleFromList, 
         </Select>
         <p className="mt-1 text-[11px] text-slate-500">Malayalam, Hindi, Tamil, Kannada and Telugu text uses Noto Sans automatically.</p>
       </div>
+      <div className="sm:col-span-2">
+        <span className={lbl}>Font weight</span>
+        <div role="group" aria-label="Font weight" className="grid grid-cols-5 gap-1.5">
+          {WEIGHTS.map((o) => <Button key={o.w} size="sm" variant={l.weight === o.w ? "primary" : "secondary"} aria-pressed={l.weight === o.w} className="px-1 text-xs" onClick={() => set({ weight: o.w })}>{o.label} {o.w}</Button>)}
+        </div>
+        {snapWeight(l.font, l.weight) !== l.weight && <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">This font has no {l.weight} weight, so {snapWeight(l.font, l.weight)} is used.</p>}
+      </div>
       <div className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5 dark:bg-slate-800/60">
         <span className={lbl}>Text style</span>
         <div role="group" aria-label="Text style" className="grid grid-cols-2 gap-2">
@@ -176,9 +183,8 @@ function TextFields({ design, sel, onChange, sample, sampleRaw, sampleFromList, 
 }
 
 const FRAMES = [{ k: "none", label: "None (Transparent)" }, { k: "white", label: "White Pill" }, { k: "dark", label: "Dark Pill" }] as const;
-const RADII = [{ k: "square", label: "Square" }, { k: "rounded", label: "Rounded" }, { k: "circle", label: "Circle" }] as const;
 
-/** Controls for the footer logo: upload / replace / remove, size, opacity, frame, corners and position. */
+/** Controls for the footer logo (always a circle): upload / replace / remove, size, opacity, frame and position. */
 function LogoFields({ design, onChange, logo, idPrefix }: { design: PosterDesign; onChange: (k: LayerKind, p: LayerPatch) => void; logo: LogoControl; idPrefix: string }) {
   const l = design.logo, set = (p: Partial<typeof l>) => onChange("logo", p), id = (n: string) => `${idPrefix}-logo-${n}`;
   const has = !!l.path && !!logo.url;
@@ -194,7 +200,7 @@ function LogoFields({ design, onChange, logo, idPrefix }: { design: PosterDesign
           </label>
           {has && <button type="button" onClick={logo.onRemove} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 dark:border-red-500/30 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Remove</button>}
         </div>
-        <p className="mt-1 text-[11px] text-slate-500">PNG, JPG or WebP up to {LOGO_MAX_BYTES / 1048576} MB. A transparent PNG works best. The logo turns on automatically once uploaded.</p>
+        <p className="mt-1 text-[11px] text-slate-500">PNG, JPG or WebP up to {LOGO_MAX_BYTES / 1048576} MB. The logo is always shown as a circle (a square logo works best; wide ones lose their sides). It turns on automatically once uploaded.</p>
       </div>
       {has && (
         <>
@@ -208,9 +214,6 @@ function LogoFields({ design, onChange, logo, idPrefix }: { design: PosterDesign
             <span className={lbl}>Frame behind the logo</span>
             <div role="group" aria-label="Logo frame" className="grid grid-cols-3 gap-2">{FRAMES.map((f) => <Button key={f.k} size="sm" variant={l.frame === f.k ? "primary" : "secondary"} aria-pressed={l.frame === f.k} onClick={() => set({ frame: f.k })}>{f.label}</Button>)}</div>
             <p className="mt-1 text-[11px] text-slate-500">A white pill helps dark logos on dark posters; a dark pill helps white logos on bright ones.</p>
-            <span className={`${lbl} mt-3`}>Corners</span>
-            <div role="group" aria-label="Logo corners" className="grid grid-cols-3 gap-2">{RADII.map((f) => <Button key={f.k} size="sm" variant={l.radius === f.k ? "primary" : "secondary"} aria-pressed={l.radius === f.k} onClick={() => set({ radius: f.k })}>{f.label}</Button>)}</div>
-            {l.radius === "circle" && <p className="mt-1 text-[11px] text-slate-500">Circle crops the logo to a square first, so wide logos lose their sides.</p>}
           </div>
         </>
       )}

@@ -12,13 +12,13 @@ const fail = (status: number, error: string) => NextResponse.json({ error }, { s
 
 const layer = z.object({
   enabled: z.boolean(), text: z.string().max(120), x: z.number().min(0).max(100), y: z.number().min(0).max(100), size: z.number().min(12).max(64),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/), font: z.enum(FONT_KEYS), effect: z.enum(["none", "glow", "pop", "shimmer", "highlight"]),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/), font: z.enum(FONT_KEYS), weight: z.union([z.literal(300), z.literal(400), z.literal(500), z.literal(700), z.literal(800)]), effect: z.enum(["none", "glow", "pop", "shimmer", "highlight"]),
   showPlace: z.boolean().default(true), pill: z.boolean(), shadow: z.boolean().default(true), pillColor: z.string().regex(/^#[0-9a-fA-F]{6}$/), pillOpacity: z.number().min(10).max(100),
 });
 
 const logo = z.object({
   enabled: z.boolean(), path: z.string().refine((v) => v === "" || CAMPAIGN_LOGO_PATH.test(v), "Invalid logo."), x: z.number().min(0).max(100), y: z.number().min(0).max(100),
-  width: z.number().min(6).max(45), opacity: z.number().min(20).max(100), frame: z.enum(["none", "white", "dark"]), radius: z.enum(["square", "rounded", "circle"]), aspect: z.number().min(0.05).max(20),
+  width: z.number().min(6).max(45), opacity: z.number().min(20).max(100), frame: z.enum(["none", "white", "dark"]), aspect: z.number().min(0.05).max(20),
 });
 
 const body = z.object({

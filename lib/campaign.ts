@@ -80,29 +80,36 @@ export type EffectKey = "none" | "glow" | "pop" | "shimmer" | "highlight";
 /** Font sizes are given in px on a 1080 px wide poster and scale with the poster's width. */
 export const REF_WIDTH = 1080;
 export const FONTS = [
-  { key: "sans", group: "Sans-Serif", label: "Clean Sans", family: "Inter", weight: 700, css: "'Inter', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
-  { key: "geometric", group: "Sans-Serif", label: "Geometric Sans", family: "Poppins", weight: 700, css: "'Poppins', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
-  { key: "grotesque", group: "Sans-Serif", label: "Modern Grotesque", family: "Montserrat", weight: 700, css: "'Montserrat', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
-  { key: "rounded", group: "Sans-Serif", label: "Rounded Sans", family: "Nunito", weight: 700, css: "'Nunito', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
-  { key: "condensed", group: "Sans-Serif", label: "Condensed Sans", family: "Oswald", weight: 700, css: "'Oswald', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
-  { key: "serif", group: "Serif & Editorial", label: "Classic Serif", family: "Playfair Display", weight: 700, css: "'Playfair Display', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
-  { key: "editorial", group: "Serif & Editorial", label: "Royal Editorial", family: "Cormorant Garamond", weight: 700, css: "'Cormorant Garamond', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
-  { key: "traditional", group: "Serif & Editorial", label: "Traditional Serif", family: "Merriweather", weight: 700, css: "'Merriweather', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
-  { key: "lora", group: "Serif & Editorial", label: "Elegant Lora", family: "Lora", weight: 700, css: "'Lora', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
-  { key: "baskerville", group: "Serif & Editorial", label: "Crisp Baskerville", family: "Libre Baskerville", weight: 700, css: "'Libre Baskerville', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
-  { key: "wedding", group: "Script & Calligraphy", label: "Wedding Script", family: "Great Vibes", weight: 400, css: "'Great Vibes', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
-  { key: "brush", group: "Script & Calligraphy", label: "Brush Calligraphy", family: "Dancing Script", weight: 700, css: "'Dancing Script', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
-  { key: "signature", group: "Script & Calligraphy", label: "Handwritten Signature", family: "Pacifico", weight: 400, css: "'Pacifico', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
-  { key: "flourish", group: "Script & Calligraphy", label: "Romantic Flourish", family: "Alex Brush", weight: 400, css: "'Alex Brush', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
-  { key: "marker", group: "Script & Calligraphy", label: "Casual Marker", family: "Caveat", weight: 700, css: "'Caveat', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
-  { key: "impact", group: "Display & Monospace", label: "Bold Impact", family: "Bebas Neue", weight: 400, css: "'Bebas Neue', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
-  { key: "cinzel", group: "Display & Monospace", label: "Luxury Cinzel", family: "Cinzel", weight: 700, css: "'Cinzel', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
-  { key: "mono", group: "Display & Monospace", label: "Monospace", family: "JetBrains Mono", weight: 700, css: "'JetBrains Mono', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', monospace" },
+  { key: "sans", group: "Sans-Serif", label: "Clean Sans", family: "Inter", weights: [300, 400, 500, 700, 800], css: "'Inter', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "geometric", group: "Sans-Serif", label: "Geometric Sans", family: "Poppins", weights: [300, 400, 500, 700, 800], css: "'Poppins', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "grotesque", group: "Sans-Serif", label: "Modern Grotesque", family: "Montserrat", weights: [300, 400, 500, 700, 800], css: "'Montserrat', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "rounded", group: "Sans-Serif", label: "Rounded Sans", family: "Nunito", weights: [300, 400, 500, 700, 800], css: "'Nunito', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "condensed", group: "Sans-Serif", label: "Condensed Sans", family: "Oswald", weights: [300, 400, 500, 700], css: "'Oswald', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "serif", group: "Serif & Editorial", label: "Classic Serif", family: "Playfair Display", weights: [400, 500, 700, 800], css: "'Playfair Display', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "editorial", group: "Serif & Editorial", label: "Royal Editorial", family: "Cormorant Garamond", weights: [300, 400, 500, 700], css: "'Cormorant Garamond', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "traditional", group: "Serif & Editorial", label: "Traditional Serif", family: "Merriweather", weights: [300, 400, 500, 700, 800], css: "'Merriweather', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "lora", group: "Serif & Editorial", label: "Elegant Lora", family: "Lora", weights: [400, 500, 700], css: "'Lora', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "baskerville", group: "Serif & Editorial", label: "Crisp Baskerville", family: "Libre Baskerville", weights: [400, 500, 700], css: "'Libre Baskerville', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "wedding", group: "Script & Calligraphy", label: "Wedding Script", family: "Great Vibes", weights: [400], css: "'Great Vibes', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
+  { key: "brush", group: "Script & Calligraphy", label: "Brush Calligraphy", family: "Dancing Script", weights: [400, 500, 700], css: "'Dancing Script', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
+  { key: "signature", group: "Script & Calligraphy", label: "Handwritten Signature", family: "Pacifico", weights: [400], css: "'Pacifico', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
+  { key: "flourish", group: "Script & Calligraphy", label: "Romantic Flourish", family: "Alex Brush", weights: [400], css: "'Alex Brush', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
+  { key: "marker", group: "Script & Calligraphy", label: "Casual Marker", family: "Caveat", weights: [400, 500, 700], css: "'Caveat', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', cursive" },
+  { key: "impact", group: "Display & Monospace", label: "Bold Impact", family: "Bebas Neue", weights: [400], css: "'Bebas Neue', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif" },
+  { key: "cinzel", group: "Display & Monospace", label: "Luxury Cinzel", family: "Cinzel", weights: [400, 500, 700, 800], css: "'Cinzel', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', serif" },
+  { key: "mono", group: "Display & Monospace", label: "Monospace", family: "JetBrains Mono", weights: [300, 400, 500, 700, 800], css: "'JetBrains Mono', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Telugu', monospace" },
 ] as const;
 export type FontKey = (typeof FONTS)[number]["key"];
 export const FONT_KEYS = FONTS.map((f) => f.key) as [FontKey, ...FontKey[]];
 /** One Google Fonts stylesheet URL for the browser preview: every library font plus the Indic fallbacks. */
-export const FONTS_HREF = "https://fonts.googleapis.com/css2?" + [...new Set<string>([...FONTS.map((f) => `${f.family}:${f.weight}`), "Noto Sans:700", "Noto Sans Malayalam:700", "Noto Sans Devanagari:700", "Noto Sans Tamil:700", "Noto Sans Kannada:700", "Noto Sans Telugu:700"])].map((x) => { const [fam, w] = x.split(":"); return `family=${fam.replace(/ /g, "+")}${w === "400" ? "" : `:wght@${w}`}`; }).join("&") + "&display=swap";
+export const FONTS_HREF = "https://fonts.googleapis.com/css2?" + [...FONTS.map((f) => `${f.family}|${f.weights.join(";")}`), ...["Noto Sans", "Noto Sans Malayalam", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Kannada", "Noto Sans Telugu"].map((n) => `${n}|300;400;500;700;800`)]
+  .map((x) => { const [fam, ws] = x.split("|"); return `family=${fam.replace(/ /g, "+")}${ws === "400" ? "" : `:wght@${ws}`}`; }).join("&") + "&display=swap";
+/** Weights the Weight control offers. Each font only has some of them; snapWeight picks the closest one it really has (preview and server alike). */
+export const WEIGHTS = [{ w: 300, label: "Light" }, { w: 400, label: "Regular" }, { w: 500, label: "Medium" }, { w: 700, label: "Bold" }, { w: 800, label: "ExtraBold" }] as const;
+export function snapWeight(font: FontKey, want: number): number {
+  const have: readonly number[] = (FONTS.find((f) => f.key === font) ?? FONTS[0]).weights;
+  return have.reduce((best, w) => (Math.abs(w - want) < Math.abs(best - want) || (Math.abs(w - want) === Math.abs(best - want) && w > best) ? w : best), have[0]);
+}
 export const EFFECTS: { key: EffectKey; label: string }[] = [
   { key: "none", label: "None" }, { key: "glow", label: "Soft Glow" }, { key: "pop", label: "Bounce Pop" }, { key: "shimmer", label: "Shimmer / Gradient Pill" }, { key: "highlight", label: "Slide-In Highlight" },
 ];
@@ -118,7 +125,7 @@ export interface PosterLayer {
   x: number; y: number;
   /** px on a 1080 px wide poster, 12 to 64. */
   size: number;
-  color: string; font: FontKey; effect: EffectKey;
+  color: string; font: FontKey; /** 300 Light, 400 Regular, 500 Medium, 700 Bold, 800 ExtraBold (snapped to what the font has). */ weight: number; effect: EffectKey;
   /** true = text on a rounded box ("With Box"); false = plain text straight on the poster ("Without Box"). */
   /** To layer only: print "Name, Place" when the recipient has a place. */
   showPlace: boolean;
@@ -135,7 +142,6 @@ export interface LogoLayer {
   /** 20 to 100 */ opacity: number;
   /** Optional card behind the logo: none (transparent), white or dark. */
   frame: "none" | "white" | "dark";
-  radius: "square" | "rounded" | "circle";
   /** Logo width / height, so the box can be sized before the image loads. */
   aspect: number;
 }
@@ -145,9 +151,9 @@ export type LayerPatch = Partial<PosterLayer & LogoLayer>;
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 export const CAMPAIGN_LOGO_PATH = /^campaigns\/logos\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
 export const DEFAULT_DESIGN: PosterDesign = {
-  to: { enabled: true, text: "To: ", x: 50, y: 8, size: 44, color: "#FFFFFF", font: "sans", effect: "none", showPlace: true, pill: true, shadow: true, pillColor: "#000000", pillOpacity: 55 },
-  footer: { enabled: false, text: "", x: 50, y: 94, size: 28, color: "#FFFFFF", font: "sans", effect: "none", showPlace: true, pill: true, shadow: true, pillColor: "#000000", pillOpacity: 55 },
-  logo: { enabled: false, path: "", x: 88, y: 91, width: 16, opacity: 100, frame: "none", radius: "square", aspect: 1 },
+  to: { enabled: true, text: "To: ", x: 50, y: 8, size: 44, color: "#FFFFFF", font: "sans", weight: 700, effect: "none", showPlace: true, pill: true, shadow: true, pillColor: "#000000", pillOpacity: 55 },
+  footer: { enabled: false, text: "", x: 50, y: 94, size: 28, color: "#FFFFFF", font: "sans", weight: 500, effect: "none", showPlace: true, pill: true, shadow: true, pillColor: "#000000", pillOpacity: 55 },
+  logo: { enabled: false, path: "", x: 88, y: 91, width: 16, opacity: 100, frame: "none", aspect: 1 },
 };
 export const LAYER_PRESETS = {
   logo: [{ label: "Bottom-Right", x: 88, y: 91 }, { label: "Bottom-Left", x: 12, y: 91 }, { label: "Bottom-Center", x: 50, y: 91 }, { label: "Top-Right", x: 88, y: 9 }],
@@ -177,7 +183,7 @@ export function layerCss(l: PosterLayer, u: (refPx: number) => string) {
   // Shimmer and Slide-In Highlight are box effects: without a box they fall back to plain text.
   const effect: EffectKey = !l.pill && (l.effect === "shimmer" || l.effect === "highlight") ? "none" : l.effect;
   const pillBg = rgba(l.pillColor, l.pillOpacity / 100);
-  const css: Record<string, string | number> = { fontSize: u(l.size), fontWeight: font.weight, color: l.color, lineHeight: 1.25, whiteSpace: "nowrap" };
+  const css: Record<string, string | number> = { fontSize: u(l.size), fontWeight: snapWeight(l.font, l.weight), color: l.color, lineHeight: 1.25, whiteSpace: "nowrap" };
   const pad = (v: number, h: number) => `${u(l.size * v)} ${u(l.size * h)}`;
   const backdrop = () => ({ background: pillBg, padding: pad(0.25, 0.6), borderRadius: u(l.size * 0.7) });
   const shadow = `0 ${u(2)} ${u(6)} rgba(0,0,0,0.75)`;
@@ -209,12 +215,12 @@ export function layerCss(l: PosterLayer, u: (refPx: number) => string) {
  * corner radius, opacity) and `img` is the picture itself; the box is `width`% of the poster wide in total, padding included.
  */
 export function logoCss(l: LogoLayer, u: (refPx: number) => string) {
-  const W = (l.width / 100) * REF_WIDTH, circle = l.radius === "circle", framed = l.frame !== "none";
+  const W = (l.width / 100) * REF_WIDTH, circle = true, framed = l.frame !== "none";
   const pad = framed ? W * 0.06 : 0, inner = W - 2 * pad;
   return {
     box: {
       display: "flex", padding: u(pad), opacity: l.opacity / 100, overflow: "hidden",
-      borderRadius: circle ? u(W) : l.radius === "rounded" ? u(W * 0.14) : "0px",
+      borderRadius: u(W), // always a circle
       ...(framed ? { background: l.frame === "white" ? "#FFFFFF" : "rgba(15,23,42,0.92)" } : {}),
     } as Record<string, string | number>,
     img: { width: u(inner), height: u(circle ? inner : inner / (l.aspect || 1)), objectFit: circle ? "cover" : "contain" } as Record<string, string | number>,
