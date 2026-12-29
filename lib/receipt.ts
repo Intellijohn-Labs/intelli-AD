@@ -87,7 +87,8 @@ export function createReceipt(
     displaySpec: isText ? null : `${wCm} × ${s.display.heightCm} cm = ${(wCm * s.display.heightCm).toFixed(1)} cm², ${s.display.colorMode === "color" ? "colour" : "black & white"}`,
     artworkName: isText ? null : (s.artwork?.name ?? null),
     enhancements: enh,
-    documents: Object.values(s.documents).map((d) => d.name),
+    // Optional documents (e.g. Ownership on Property ads) can be left empty: skip blank / nameless entries.
+    documents: Object.values(s.documents ?? {}).filter((d): d is NonNullable<typeof d> => !!d && typeof d.name === "string" && d.name.trim() !== "").map((d) => d.name),
     quote,
   };
 }

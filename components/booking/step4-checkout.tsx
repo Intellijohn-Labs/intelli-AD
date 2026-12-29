@@ -26,6 +26,27 @@ import { ProofCard } from "./proof-card";
 import { useToast } from "@/components/ui/toast";
 import { buildBookingRow, newBookingRef, saveBooking, supabaseConfigured } from "@/lib/supabase/bookings";
 
+const CHECKOUT_TIMEOUT_MS = 30_000;
+class CheckoutTimeout extends Error {}
+const STAGE_TEXT = { save: "Saving your booking took too long.", finalize: "Applying your agency offer took too long.", pay: "The wallet payment took too long." } as const;
+/** Rejects with a CheckoutTimeout if the work doesn't finish in 30 seconds. */
+function withTimeout<T>(work: Promise<T>, stage: keyof typeof STAGE_TEXT): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new CheckoutTimeout(STAGE_TEXT[stage])), CHECKOUT_TIMEOUT_MS); });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}
+/** POST JSON with a 30 s abort; resolves { ok, json } for any HTTP answer, throws CheckoutTimeout / network errors otherwise. */
+async function postJson<T>(url: string, body: unknown, stage: keyof typeof STAGE_TEXT): Promise<{ ok: boolean; json: T | undefined }> {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), CHECKOUT_TIMEOUT_MS);
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+    return { ok: r.ok, json: (await r.json().catch(() => undefined)) as T | undefined };
+  } catch (e) {
+    if (ctl.signal.aborted) throw new CheckoutTimeout(STAGE_TEXT[stage]);
+    throw e;
+  } finally { clearTimeout(timer); }
+}
+
 export function Step4Checkout() {
   const { state, update } = useBooking();
   const { t, tl, pn } = useI18n();
@@ -61,37 +82,41 @@ export function Step4Checkout() {
       if (walletShort) { setSaveError(`Your wallet has ${formatPaise(wallet.balancePaise)} but this booking is ${formatPaise(totalPaise)}. Add money to your wallet, or choose another payment method.`); return; }
     }
     setPaying(true);
-    const customer = { name: values.fullName, mobile: values.phone, email: values.email, address: values.address, company: values.company || undefined, gstin: values.gstin || undefined };
-    // No payment gateway yet, so the booking is stored as pending_payment.
-    let ref = newBookingRef();
-    let res = await saveBooking(buildBookingRow(state, quote, customer, ref, "pending_payment"));
-    for (let i = 0; i < 2 && !res.ok && !res.skipped && /duplicate|unique/i.test(res.error ?? ""); i++) {
-      ref = newBookingRef(); // reference collision: draw another
-      res = await saveBooking(buildBookingRow(state, quote, customer, ref, "pending_payment"));
-    }
-    if (!res.ok && !res.skipped) {
-      setPaying(false);
-      setSaveError(`We couldn't save your booking (${res.error}). Nothing was charged. Please try again.`);
-      return;
-    }
-    if (res.skipped) toast("Database is not configured, so this booking was not saved online.");
-    // Approved agencies: the server prices the bill from the agency's own account (the browser only supplies the booking reference).
-    let agencyOffer: { percent: number; discount: number; net: number; gross: number } | undefined;
-    if (offerData?.approved && !res.skipped) {
-      const fr = await fetch("/api/bookings/finalize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingRef: res.ref ?? ref }) }).catch(() => null);
-      const fj = (await fr?.json().catch(() => ({}))) as { error?: string; applied?: boolean; percent?: number; discount?: number; net?: number; gross?: number } | undefined;
-      if (!fr || !fr.ok) { setPaying(false); setSaveError(fj?.error ?? "We couldn't apply your agency offer. Nothing was charged. Please try again."); return; }
-      if (fj?.applied) agencyOffer = { percent: fj.percent ?? 0, discount: fj.discount ?? 0, net: fj.net ?? quote.totals.total, gross: fj.gross ?? quote.totals.total };
-    }
-    if (values.paymentMethod === "wallet") {
-      if (res.skipped) { setPaying(false); setSaveError("The booking couldn't be saved online, so the wallet can't be charged. Please try again."); return; }
-      const pr = await fetch("/api/wallet/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingRef: res.ref ?? ref }) }).catch(() => null);
-      const pj = (await pr?.json().catch(() => ({}))) as { error?: string } | undefined;
-      if (!pr || !pr.ok) { setPaying(false); setSaveError(pj?.error ?? "We couldn't take the payment from your wallet. Nothing was charged."); return; }
-      notifyWalletChanged();
-    }
-    // Mock payment gateway: simulate a short processing delay.
-    window.setTimeout(() => {
+    // What has already happened, so a failure can say plainly whether anything was saved or charged.
+    let savedRef: string | null = null;
+    let walletRequested = false, walletDebited = false;
+    try {
+      const customer = { name: values.fullName, mobile: values.phone, email: values.email, address: values.address, company: values.company || undefined, gstin: values.gstin || undefined };
+      // No payment gateway yet, so the booking is stored as pending_payment.
+      let ref = newBookingRef();
+      let res = await withTimeout(saveBooking(buildBookingRow(state, quote, customer, ref, "pending_payment")), "save");
+      for (let i = 0; i < 2 && !res.ok && !res.skipped && /duplicate|unique/i.test(res.error ?? ""); i++) {
+        ref = newBookingRef(); // reference collision: draw another
+        res = await withTimeout(saveBooking(buildBookingRow(state, quote, customer, ref, "pending_payment")), "save");
+      }
+      if (!res.ok && !res.skipped) {
+        setSaveError(`We couldn't save your booking (${res.error}). Nothing was charged. Please try again.`);
+        return;
+      }
+      if (!res.skipped) savedRef = res.ref ?? ref;
+      if (res.skipped) toast("Database is not configured, so this booking was not saved online.");
+      // Approved agencies: the server prices the bill from the agency's own account (the browser only supplies the booking reference).
+      let agencyOffer: { percent: number; discount: number; net: number; gross: number } | undefined;
+      if (offerData?.approved && !res.skipped) {
+        const { ok, json: fj } = await postJson<{ error?: string; applied?: boolean; percent?: number; discount?: number; net?: number; gross?: number }>("/api/bookings/finalize", { bookingRef: res.ref ?? ref }, "finalize");
+        if (!ok) { setSaveError(`${fj?.error ?? "We couldn't apply your agency offer."} Your booking ${savedRef} was saved, but nothing was charged. Please try again.`); return; }
+        if (fj?.applied) agencyOffer = { percent: fj.percent ?? 0, discount: fj.discount ?? 0, net: fj.net ?? quote.totals.total, gross: fj.gross ?? quote.totals.total };
+      }
+      if (values.paymentMethod === "wallet") {
+        if (res.skipped) { setSaveError("The booking couldn't be saved online, so the wallet can't be charged. Please try again."); return; }
+        walletRequested = true;
+        const { ok, json: pj } = await postJson<{ error?: string }>("/api/wallet/pay", { bookingRef: res.ref ?? ref }, "pay");
+        if (!ok) { walletRequested = false; setSaveError(`${pj?.error ?? "We couldn't take the payment from your wallet."} Your booking ${savedRef} was saved, but nothing was charged.`); return; }
+        walletRequested = false; walletDebited = true; // confirmed
+        notifyWalletChanged();
+      }
+      // Mock payment gateway: simulate a short processing delay.
+      await new Promise((r) => window.setTimeout(r, 1500));
       const receipt = createReceipt(
         state,
         quote,
@@ -102,7 +127,24 @@ export function Step4Checkout() {
         values.paymentMethod === "wallet", // paid only when the wallet was really debited above
       );
       update({ receipt });
-    }, 1500);
+    } catch (e) {
+      const timedOut = e instanceof CheckoutTimeout;
+      const saved = savedRef ? ` Your booking ${savedRef} WAS saved.` : "";
+      if (!timedOut) console.error("[checkout]", e);
+      if (walletDebited) {
+        // The money was taken and confirmed; only showing the receipt failed.
+        setSaveError(`Your wallet WAS debited and booking ${savedRef} is saved, but we couldn't show the receipt. Don't pay again: find the booking in your account, or contact support quoting ${savedRef}.`);
+      } else if (walletRequested) {
+        // The wallet request was sent but we never saw the answer: it may have gone through.
+        setSaveError(`${timedOut ? "The payment took too long to confirm." : "We lost the connection while paying."}${saved} Your wallet MAY have been debited: check your wallet balance before trying again, and contact support quoting ${savedRef ?? "your booking"} if you were charged.`);
+      } else if (timedOut) {
+        setSaveError(`${(e as Error).message} Nothing was charged.${saved} Please try again.`);
+      } else {
+        setSaveError(`Something went wrong while placing your booking. Nothing was charged.${saved} Please try again.`);
+      }
+    } finally {
+      setPaying(false); // the spinner always resets, whatever happened above
+    }
   };
 
   const papers = Object.keys(state.selection).filter((k) => state.selection[k].length);
