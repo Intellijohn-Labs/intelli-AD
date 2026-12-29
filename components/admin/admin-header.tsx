@@ -1,19 +1,29 @@
 "use client";
 
-import { ArrowLeft, Loader2, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Loader2, LogOut, Newspaper, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { NP_COUNT_EVENT } from "@/lib/newspaper-requests";
 import { useAuth } from "@/lib/auth";
 import { AdminThemeToggle } from "./admin-theme";
 
 
 /** The admin portal's own header: logo, admin badge, a back-to-modules button inside any section, signed-in email and Sign Out. The modules themselves are cards on /admin. */
-export function AdminHeader({ email }: { email: string }) {
+export function AdminHeader({ email, pendingRequests = 0 }: { email: string; pendingRequests?: number }) {
   const path = usePathname();
   const { signOut } = useAuth();
   const [busy, setBusy] = useState(false);
+  // Live pending count: starts from the server value, follows the review page's updates and re-checks every minute.
+  const [pending, setPending] = useState(pendingRequests);
+  useEffect(() => {
+    const onCount = (e: Event) => setPending(Number((e as CustomEvent).detail) || 0);
+    window.addEventListener(NP_COUNT_EVENT, onCount);
+    const poll = async () => { if (document.hidden) return; try { const r = await fetch("/api/admin/newspaper-requests?status=pending&count=1", { cache: "no-store" }); if (r.ok) setPending((await r.json()).counts?.pending ?? 0); } catch { /* keep the last count */ } };
+    const t = setInterval(() => void poll(), 60_000);
+    return () => { window.removeEventListener(NP_COUNT_EVENT, onCount); clearInterval(t); };
+  }, []);
   return (
     <header className="sticky top-0 z-40 dark border-b border-white/10 bg-[#0A0B0D]/95 text-white backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
@@ -22,6 +32,10 @@ export function AdminHeader({ email }: { email: string }) {
         {path !== "/admin" && (
           <Link href="/admin" data-admin-back className="touch-comfort inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs font-bold text-slate-100 transition-colors hover:bg-white/10"><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> All Modules</Link>
         )}
+        <Link href="/admin/newspaper-requests" aria-current={path.startsWith("/admin/newspaper-requests") ? "page" : undefined} className={`touch-comfort inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors hover:bg-white/10 ${path.startsWith("/admin/newspaper-requests") ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-slate-100"}`}>
+          <Newspaper className="h-3.5 w-3.5" aria-hidden="true" /> Newspaper Requests
+          {pending > 0 && <span aria-label={`${pending} pending`} className="rounded-full bg-[#D12014] px-1.5 text-[11px] leading-5 text-white">{pending > 99 ? "99+" : pending}</span>}
+        </Link>
         <div className="ml-auto flex items-center gap-3">
           <AdminThemeToggle />
           <span className="hidden max-w-[16rem] truncate text-xs text-slate-600 sm:block dark:text-slate-300" title={email}>{email}</span>

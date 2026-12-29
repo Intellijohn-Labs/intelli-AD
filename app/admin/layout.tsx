@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { ADMIN_THEME_INIT_SCRIPT, AdminThemeProvider } from "@/components/admin/admin-theme";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser, isAdminUser } from "@/lib/supabase/session";
 
 export const metadata: Metadata = { title: { default: "Admin", template: "%s | AI admanager Admin" }, robots: { index: false } };
@@ -14,12 +15,15 @@ export const metadata: Metadata = { title: { default: "Admin", template: "%s | A
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const user = await getSessionUser(); // cached for this request: pages and actions reuse the same lookup
   if (!isAdminUser(user)) redirect("/login?notice=unauthorized");
+  // Live badge for the Newspaper Requests link. Never throws: a missing table or key just shows no badge.
+  let pending = 0;
+  try { const r = await createAdminClient()?.from("newspaper_ad_requests").select("id", { count: "exact", head: true }).eq("status", "pending"); pending = r && !r.error ? (r.count ?? 0) : 0; } catch { /* no badge */ }
   // Isolated shell: own header, no customer header/footer/stepper/booking actions (the root layout hides them under /admin).
   return (
     <AdminThemeProvider>
       <script dangerouslySetInnerHTML={{ __html: ADMIN_THEME_INIT_SCRIPT }} />
       <div className="touch-comfort min-h-screen bg-[#F3F3F4] dark:bg-slate-950">
-        <AdminHeader email={user?.email ?? ""} />
+        <AdminHeader email={user?.email ?? ""} pendingRequests={pending} />
         <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">{children}</div>
       </div>
     </AdminThemeProvider>

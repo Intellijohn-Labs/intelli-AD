@@ -89,6 +89,7 @@ export function AgencyDashboard() {
         <div>
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-blue-700 dark:text-sky-300">Partner dashboard</p>
           <h1 className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">{user.agency_name}</h1>
+          <Link href="/agency/newspaper-request" className="mt-2 mb-1 inline-flex items-center gap-1 rounded-md bg-blue-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-800">Submit a newspaper ad request</Link>
           <p className="text-sm text-slate-600 dark:text-slate-200">{user.akshaya_code} · Agency offer {offerPct}%{agencyState && !agencyState.approved ? " (not active: account not approved in Agencies)" : ""}</p>
           {ledger.sync.status === "local" && <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200">Bookings not synced: sign in with an approved partner account</span>}
         </div>
