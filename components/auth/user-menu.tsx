@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { FileText, Gift, Heart, LogOut, Newspaper, UserRound, Wallet } from "lucide-react";
+import { Building2, FileText, Gift, Heart, LogOut, Newspaper, Send, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isStudioPath } from "@/components/layout/chrome-only";
@@ -52,10 +52,16 @@ export function AuthControl({ className }: { className?: string }) {
           <motion.div role="menu" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15 }}
             className="fixed top-[4.25rem] right-3 z-50 w-60 max-w-[calc(100vw-1.5rem)] overflow-hidden min-[1120px]:absolute min-[1120px]:top-auto min-[1120px]:right-0 min-[1120px]:mt-2 rounded-xl border border-slate-200 bg-white shadow-lg dark:border-[#35363B]">
             <div className="border-b border-zinc-100 px-4 py-3">
-              <p className="truncate text-sm font-bold text-zinc-900">{user.name}</p>
+              <p className="flex items-center gap-1.5 text-sm font-bold text-zinc-900"><span className="truncate">{user.name}</span>{user.partner_status === "approved" && <span className="shrink-0 rounded-full bg-blue-600 px-1.5 py-0.5 text-[9px] font-bold text-white uppercase">Partner</span>}</p>
               <p className="truncate text-xs text-zinc-500">{user.identifier}</p>
             </div>
             {wallet && <Link role="menuitem" href="/wallet" onClick={() => setOpen(false)} className={`${item} justify-between`}><span className="inline-flex items-center gap-2"><Wallet className="h-4 w-4" /> Wallet</span><span className="font-bold tabular-nums">{formatPaise(wallet.balancePaise)}</span></Link>}
+            {user.is_agency && (
+              <>
+                <Link role="menuitem" href="/agency/newspaper-request" onClick={() => setOpen(false)} className={item}><Send className="h-4 w-4" /> Submit a newspaper ad request</Link>
+                <Link role="menuitem" href="/agency/dashboard" onClick={() => setOpen(false)} className={item}><Building2 className="h-4 w-4" /> Partner dashboard</Link>
+              </>
+            )}
             {studio ? (
               <>
                 <Link role="menuitem" href="/invitation-cards?mode=invitation" onClick={() => setOpen(false)} className={item}><Heart className="h-4 w-4" /> Invitation Cards</Link>

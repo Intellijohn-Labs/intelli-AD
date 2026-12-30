@@ -32,10 +32,8 @@ export async function GET(request: Request) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       if (next) return NextResponse.redirect(`${origin}${next}`);
-      // No explicit destination: approved partners go to their dashboard, everyone else to Home.
-      const { data } = await supabase.auth.getUser();
-      const role = (data.user?.app_metadata as { role?: string } | undefined)?.role;
-      return NextResponse.redirect(`${origin}${role === "agency" || role === "akshaya" ? "/agency/dashboard" : "/"}`);
+      // No explicit destination: everyone, partners included, lands on Home (the partner dashboard is in the user menu).
+      return NextResponse.redirect(`${origin}/`);
     }
   }
 

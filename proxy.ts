@@ -83,7 +83,7 @@ export async function proxy(request: NextRequest) {
     if (searchParams.get("notice") === "unauthorized") return response;
     // Only the dedicated Admin tab leads to the admin portal; admins using any other tab are treated like customers.
     if (searchParams.get("tab") === "admin") return session.admin ? go("/admin") : response; // non-admins may stay to switch accounts
-    if (session.agency) return go("/agency/dashboard");
+    if (session.agency) return go("/"); // partners use the same customer flow; /agency/dashboard is reachable from the user menu
     // Pending partners stay on the login page when sent here with the notice; otherwise they are treated as customers.
     if (session.pendingPartner && searchParams.get("notice") === "pending_approval") return response;
     if (searchParams.get("tab") !== "agency" || session.pendingPartner) return go("/");

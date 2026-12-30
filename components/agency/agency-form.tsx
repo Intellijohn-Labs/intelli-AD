@@ -75,7 +75,7 @@ export function AgencyForm({ mode }: { mode: "signin" | "register" }) {
   const demo = () => {
     const u: AuthUser = { name: "Sree Akshaya Centre, Kakkanad", identifier: "9400000142", method: "phone", is_agency: true, partner_status: "approved", agency_name: "Sree Akshaya Centre, Kakkanad", akshaya_code: "AKS-ERN-0142", wallet_balance: OPENING_WALLET, commission_rate: 15, partner_type: "akshaya" };
     signIn(u, true);
-    router.push("/agency/dashboard");
+    router.push("/");
     router.refresh();
   };
 

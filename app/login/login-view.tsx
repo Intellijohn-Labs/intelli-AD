@@ -60,7 +60,7 @@ export function LoginView() {
   const pick = (t: Tab) => { if (t !== "admin") lastSite.current = t; setTab(t); sync(t, t === "admin" ? "signin" : mode); };
   const pickMode = (m: "signin" | "register") => { setMode(m); sync(tab, m); };
 
-  // Already signed in: partners go to their dashboard, customers Home (unless they came to switch to the partner tab).
+  // Already signed in: partners and customers both go Home (partners reach their dashboard from the user menu) (unless they came to switch to the partner tab).
   useEffect(() => {
     if (!ready || !user || unauthorized) return; // bounced from /admin: stay and explain
     // The admin portal is entered only from the Admin tab; every other tab treats an admin like any customer.

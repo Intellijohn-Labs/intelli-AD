@@ -30,7 +30,8 @@ export interface AuthUser {
 }
 
 /** Where a signed-in user lands: partners go to their workspace, customers to Home. */
-export const homeFor = (u: Pick<AuthUser, "is_agency"> | null | undefined) => (u?.is_agency ? "/agency/dashboard" : "/");
+/** Where a signed-in user lands. Partners get the same customer experience as everyone else; their dashboard stays one click away in the user menu. */
+export const homeFor = (_u?: Pick<AuthUser, "is_agency"> | null) => "/";
 
 /** Cookie read by proxy.ts to gate routes. Keep the name in sync with it. */
 export const SESSION_COOKIE = "intelliad_session";
