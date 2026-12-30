@@ -505,3 +505,32 @@ html.dark .proof-sheet .border-stone-800, html.dark .proof-sheet .border-slate-8
 .rb-bar { transform-origin: 50% 50%; } .rb[data-talk="1"] .rb-bar { animation: rb-bar 0.7s ease-in-out infinite; }
 .rb-bar.b1 { animation-delay: 0.1s !important; } .rb-bar.b2 { animation-delay: 0.22s !important; } .rb-bar.b3 { animation-delay: 0.05s !important; } .rb-bar.b4 { animation-delay: 0.3s !important; }
 @media (prefers-reduced-motion: reduce) { .rb *, .rb { animation: none !important; } }
+
+/* ───────────── Agency / Partner panel theme (/agency/*) ─────────────
+   Deep Navy #0A2472 (primary) + Golden Amber #FFBA08 (accent). Scoped to the wrapper in app/agency/layout.tsx (and the
+   header while on /agency): the app's blue / sky / navy / teal / cyan scales point at red, so re-pointing the variables on
+   this element re-themes everything under it and nothing outside it. Errors keep Tailwind's own red. */
+.agency-theme {
+	--color-navy-50: #EEF2FB; --color-navy-100: #DCE5F7; --color-navy-200: #B9C9EF; --color-navy-300: #8CA4DE; --color-navy-400: #5A78C6;
+	--color-navy-500: #2F4FA3; --color-navy-600: #0A2472; --color-navy-700: #0A2472; --color-navy-800: #071B57; --color-navy-900: #04123B; --color-navy-950: #020A24;
+	--color-blue-50: #EEF2FB; --color-blue-100: #DCE5F7; --color-blue-200: #B9C9EF; --color-blue-300: #8CA4DE; --color-blue-400: #5A78C6;
+	--color-blue-500: #2F4FA3; --color-blue-600: #0A2472; --color-blue-700: #0A2472; --color-blue-800: #071B57; --color-blue-900: #04123B; --color-blue-950: #020A24;
+	--color-teal-50: #EEF2FB; --color-teal-100: #DCE5F7; --color-teal-200: #B9C9EF; --color-teal-300: #8CA4DE; --color-teal-400: #5A78C6;
+	--color-teal-500: #2F4FA3; --color-teal-600: #0A2472; --color-teal-700: #0A2472; --color-teal-800: #071B57; --color-teal-900: #04123B; --color-teal-950: #020A24;
+	/* sky / cyan = the amber accent (used for highlights, "Add money", links on dark surfaces) */
+	--color-sky-50: #FFF8E1; --color-sky-100: #FFEFB8; --color-sky-200: #FFD35C; --color-sky-300: #FFBA08; --color-sky-400: #F5AB00;
+	--color-sky-500: #E09E00; --color-sky-600: #B87F00; --color-sky-700: #8A5F00;
+	--color-cyan-400: #FFC83A; --color-cyan-500: #FFBA08; --color-cyan-600: #E09E00;
+	/* shared <Button> primary: navy + white text in light mode */
+	--ui-primary: #0A2472; --ui-primary-hover: #071B57; --ui-primary-fg: #FFFFFF;
+}
+.agency-theme :focus-visible, .agency-theme:focus-visible { outline-color: #0A2472; }
+.dark .agency-theme {
+	/* a touch lighter than #0A2472 so navy buttons still read on the near-black surfaces; hover goes to the true #0A2472 */
+	--color-blue-600: #1A3A9E; --color-blue-700: #1A3A9E; --color-blue-800: #0A2472;
+	--color-navy-600: #1A3A9E; --color-navy-700: #1A3A9E; --color-navy-800: #0A2472;
+	--color-teal-600: #1A3A9E; --color-teal-700: #1A3A9E; --color-teal-800: #0A2472;
+	/* shared <Button> primary: amber with navy text in dark mode */
+	--ui-primary-dark: #FFBA08; --ui-primary-dark-hover: #FFC83A; --ui-primary-dark-fg: #0A2472;
+}
+.dark .agency-theme :focus-visible, .dark .agency-theme:focus-visible { outline-color: #FFBA08; }

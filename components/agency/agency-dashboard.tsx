@@ -103,11 +103,11 @@ export function AgencyDashboard() {
 
       <section aria-label="Wallet and offer savings" className="mt-6 grid gap-4 md:grid-cols-4">
         {/* Own dark surface (not the shared white card), explicit text colours: readable in light and dark mode */}
-        <div className="rounded-xl border border-slate-700/60 bg-[#0B1F4B] p-5 text-white shadow-sm">
+        <div className="rounded-xl border border-slate-700/60 bg-[#0A2472] p-5 text-white shadow-sm">
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-200"><Wallet className="h-4 w-4" aria-hidden="true" /> Wallet balance</p>
           <p className="mt-2 font-mono text-3xl font-bold tabular-nums !text-white" aria-live="polite">{wallet ? formatPaise(wallet.balancePaise) : "…"}</p>
           <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Add funds">
-            <Link href="/wallet" className="inline-flex items-center gap-1 rounded-md bg-sky-300 px-2.5 py-1 text-xs font-bold !text-[#0B1F4B] transition-colors hover:bg-sky-200"><Plus className="h-3 w-3" aria-hidden="true" /> Add money</Link>
+            <Link href="/wallet" className="inline-flex items-center gap-1 rounded-md bg-sky-300 px-2.5 py-1 text-xs font-bold !text-[#0A2472] transition-colors hover:bg-sky-200"><Plus className="h-3 w-3" aria-hidden="true" /> Add money</Link>
           </div>
           <p className="mt-2 text-[11px] !text-slate-200">Your real wallet: express bookings are paid from this balance.</p>
         </div>

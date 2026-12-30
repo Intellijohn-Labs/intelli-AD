@@ -40,11 +40,11 @@ export function Header() {
   const linkCls = (href: string) =>
     cn(
       "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-      isActive(href) ? "bg-white/10 text-[#E83E32]" : "text-slate-300 hover:bg-white/5 hover:text-white",
+      isActive(href) ? "bg-white/10 text-[#E83E32] [.agency-theme_&]:text-[#FFBA08]" : "text-slate-300 hover:bg-white/5 hover:text-white",
     );
 
   return (
-    <header className="dark sticky top-0 z-40 border-b border-white/10 bg-[#0A0B0D]/95 text-white backdrop-blur-md">
+    <header className={cn("dark sticky top-0 z-40 border-b border-white/10 bg-[#0A0B0D]/95 text-white backdrop-blur-md", pathname.startsWith("/agency") && "agency-theme")}>
       <div className="mx-auto grid h-16 max-w-[94rem] grid-cols-[auto_1fr_auto] items-center gap-4 px-4 sm:px-6 lg:px-10">
         <div className="flex shrink-0 items-center"><BrandLogo onDark flip /></div>
 
