@@ -79,7 +79,7 @@ export function VideoStage({ src, info, sprite, x, y, logo, selected, onSelect, 
             onPointerMove={interactive ? (e) => { const d0 = drag.current; if (!d0) return; if (!d0.moved && Math.hypot(e.clientX - d0.sx, e.clientY - d0.sy) < 4) return; d0.moved = true; const p = at(e), c = clampPos(p.x - d0.dx, p.y - d0.dy); onMove?.(Math.round(c.x * 10) / 10, Math.round(c.y * 10) / 10); } : undefined}
             onPointerUp={interactive ? () => { if (drag.current && !drag.current.moved) onSelect?.(); drag.current = null; } : undefined}
             onKeyDown={interactive ? (e) => { if (!e.key.startsWith("Arrow")) { if (e.key === "Enter") onSelect?.(); return; } e.preventDefault(); const st = e.shiftKey ? 5 : 1; const c = clampPos(x + (e.key === "ArrowRight" ? st : e.key === "ArrowLeft" ? -st : 0), y + (e.key === "ArrowDown" ? st : e.key === "ArrowUp" ? -st : 0)); onMove?.(Math.round(c.x * 10) / 10, Math.round(c.y * 10) / 10); } : undefined}
-            className={cn("absolute max-w-none touch-none", interactive && "cursor-grab active:cursor-grabbing", selected ? "outline-2 outline-offset-2 outline-solid outline-[#D12014]" : interactive ? "hover:outline-1 hover:outline-offset-2 hover:outline-dashed hover:outline-[#D12014]" : "")}
+            className={cn("absolute max-w-none touch-none", interactive && "cursor-grab active:cursor-grabbing", selected ? "outline-2 outline-offset-2 outline-solid outline-acc-t" : interactive ? "hover:outline-1 hover:outline-offset-2 hover:outline-dashed hover:outline-acc-t" : "")}
             style={{ left: `${x}%`, top: `${y}%`, width: `${(sprite.w1080 / 1080) * 100}%`, aspectRatio: `${sprite.w1080} / ${sprite.h1080}`, transform: "translate(-50%, -50%)" }}
           />
         )}
@@ -90,7 +90,7 @@ export function VideoStage({ src, info, sprite, x, y, logo, selected, onSelect, 
             onPointerMove={interactive ? (e) => { const d0 = qdrag.current; if (!d0) return; if (!d0.moved && Math.hypot(e.clientX - d0.sx, e.clientY - d0.sy) < 4) return; d0.moved = true; const p = at(e), c = clampPos(p.x - d0.dx, p.y - d0.dy, quote); onMoveQuote?.(Math.round(c.x * 10) / 10, Math.round(c.y * 10) / 10); } : undefined}
             onPointerUp={interactive ? () => { if (qdrag.current && !qdrag.current.moved) onSelectQuote?.(); qdrag.current = null; } : undefined}
             onKeyDown={interactive ? (e) => { if (!e.key.startsWith("Arrow")) { if (e.key === "Enter") onSelectQuote?.(); return; } e.preventDefault(); const st = e.shiftKey ? 5 : 1; const c = clampPos(qx + (e.key === "ArrowRight" ? st : e.key === "ArrowLeft" ? -st : 0), qy + (e.key === "ArrowDown" ? st : e.key === "ArrowUp" ? -st : 0), quote); onMoveQuote?.(Math.round(c.x * 10) / 10, Math.round(c.y * 10) / 10); } : undefined}
-            className={cn("absolute max-w-none touch-none", interactive && "cursor-grab active:cursor-grabbing", quoteSelected ? "outline-2 outline-offset-2 outline-solid outline-[#D12014]" : interactive ? "hover:outline-1 hover:outline-offset-2 hover:outline-dashed hover:outline-[#D12014]" : "")}
+            className={cn("absolute max-w-none touch-none", interactive && "cursor-grab active:cursor-grabbing", quoteSelected ? "outline-2 outline-offset-2 outline-solid outline-acc-t" : interactive ? "hover:outline-1 hover:outline-offset-2 hover:outline-dashed hover:outline-acc-t" : "")}
             style={{ left: `${qx}%`, top: `${qy}%`, width: `${(quote.w1080 / 1080) * 100}%`, aspectRatio: `${quote.w1080} / ${quote.h1080}`, transform: "translate(-50%, -50%)" }}
           />
         )}
@@ -102,9 +102,9 @@ export function VideoStage({ src, info, sprite, x, y, logo, selected, onSelect, 
         })()}
       </div>
       <div className="mt-2 flex items-center gap-2" role="group" aria-label="Video controls">
-        <button type="button" onClick={() => { const v = vref.current; if (!v) return; if (v.paused) void v.play(); else v.pause(); }} aria-label={playing ? "Pause video" : "Play video"} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0A0B0D] text-white hover:bg-[#17181C] dark:bg-[#D12014] dark:hover:bg-[#E83E32]">{playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}</button>
+        <button type="button" onClick={() => { const v = vref.current; if (!v) return; if (v.paused) void v.play(); else v.pause(); }} aria-label={playing ? "Pause video" : "Play video"} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0A0B0D] text-white hover:bg-[#17181C] dark:bg-acc dark:hover:bg-acc-hi">{playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}</button>
         <button type="button" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute video" : "Mute video"} aria-pressed={!muted} className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/10">{muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}</button>
-        <input type="range" min={0} max={info.duration} step={0.1} value={t} aria-label="Seek" onChange={(e) => { const v = vref.current; if (v) v.currentTime = Number(e.target.value); }} className="h-1.5 min-w-0 flex-1 accent-[#D12014]" />
+        <input type="range" min={0} max={info.duration} step={0.1} value={t} aria-label="Seek" onChange={(e) => { const v = vref.current; if (v) v.currentTime = Number(e.target.value); }} className="h-1.5 min-w-0 flex-1 accent-acc" />
         <span className="w-20 shrink-0 text-right text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200">{Math.floor(t)}s / {Math.round(info.duration)}s</span>
       </div>
     </div>

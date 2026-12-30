@@ -6,7 +6,7 @@ import { EVENTS, FONT_STYLES, fontLabel, greetingTemplate, TEXT_SCALE_MAX, TEXT_
 import { blockOfZone, type CardZone, type GroupBox } from "@/lib/wedding-render";
 import { cn } from "@/lib/utils";
 
-const fieldCls = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-[#D12014] focus:ring-1 focus:ring-[#D12014] dark:border-slate-600 dark:bg-[#0A0B0D] dark:text-slate-100";
+const fieldCls = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-acc-t focus:ring-1 focus:ring-acc-t dark:border-slate-600 dark:bg-[#0A0B0D] dark:text-slate-100";
 const btn = "h-7 min-w-8 rounded-md border border-slate-300 px-1.5 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5";
 /** The element being edited (size is per element; font and position belong to its block, which can hold several elements). */
 const ELEMENT: Record<TextId, string> = { guest: "Greeting", blessing: "Blessing", title: "Event title", names: "Names", parents: "Family line", message: "Wording", datetime: "Date & time", venue: "Venue", verse: "Closing verse" };
@@ -60,10 +60,10 @@ export function SectionToolbar({ zone, zones, groups, details, cfg, onStyle, onC
   const enterDone = (e: React.KeyboardEvent) => { if (e.key === "Enter" && !e.shiftKey && (e.target as HTMLElement).tagName !== "TEXTAREA" && (e.target as HTMLElement).tagName !== "SELECT") { e.preventDefault(); onDone(); } };
 
   return (
-    <div role="toolbar" aria-label={`${ELEMENT[tid]} options`} data-section-toolbar onKeyDown={enterDone} className="space-y-2.5 rounded-lg border border-[#D12014]/40 bg-white p-3 shadow-md dark:border-[#D12014]/50 dark:bg-[#131416]">
+    <div role="toolbar" aria-label={`${ELEMENT[tid]} options`} data-section-toolbar onKeyDown={enterDone} className="space-y-2.5 rounded-lg border border-acc-t/40 bg-white p-3 shadow-md dark:border-acc-t/50 dark:bg-[#131416]">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-bold text-slate-900 dark:text-white"><span className="mr-1.5 rounded-full bg-[#D12014] px-2 py-0.5 text-[10px] font-extrabold text-white uppercase">Editing</span>{ELEMENT[tid]}</p>
-        <div className="flex items-center gap-1.5">{onRemove && <button type="button" onClick={onRemove} aria-label="Remove section" data-remove-section className="inline-flex items-center gap-1 rounded-md border border-red-300 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-50 dark:border-red-500/50 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Remove</button>}<button type="button" onClick={onDone} aria-label="Done" className="inline-flex items-center gap-1 rounded-md bg-[#0A0B0D] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#17181C] dark:bg-[#D12014] dark:hover:bg-[#E83E32]"><Check className="h-3.5 w-3.5" aria-hidden="true" /> Done</button></div>
+        <p className="text-xs font-bold text-slate-900 dark:text-white"><span className="mr-1.5 rounded-full bg-acc px-2 py-0.5 text-[10px] font-extrabold text-white uppercase">Editing</span>{ELEMENT[tid]}</p>
+        <div className="flex items-center gap-1.5">{onRemove && <button type="button" onClick={onRemove} aria-label="Remove section" data-remove-section className="inline-flex items-center gap-1 rounded-md border border-red-300 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-50 dark:border-red-500/50 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Remove</button>}<button type="button" onClick={onDone} aria-label="Done" className="inline-flex items-center gap-1 rounded-md bg-[#0A0B0D] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#17181C] dark:bg-acc dark:hover:bg-acc-hi"><Check className="h-3.5 w-3.5" aria-hidden="true" /> Done</button></div>
       </div>
 
       {/* 1. Inline text edit */}
@@ -105,7 +105,7 @@ export function SectionToolbar({ zone, zones, groups, details, cfg, onStyle, onC
         <div role="radiogroup" aria-label="Apply font and size to" className="flex items-center gap-1.5">
           <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Apply to</span>
           {([["section", "This text"], ["all", "All text"]] as const).map(([v, label]) => (
-            <button key={v} type="button" role="radio" aria-checked={scope === v} onClick={() => setScope(v)} className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-bold", scope === v ? "border-[#D12014] bg-[#D12014] text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5")}>{label}</button>
+            <button key={v} type="button" role="radio" aria-checked={scope === v} onClick={() => setScope(v)} className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-bold", scope === v ? "border-acc-t bg-acc text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5")}>{label}</button>
           ))}
         </div>
         <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">Font
@@ -117,7 +117,7 @@ export function SectionToolbar({ zone, zones, groups, details, cfg, onStyle, onC
         <div className="flex items-center gap-1.5" role="group" aria-label={scope === "all" ? "All text size" : `${ELEMENT[tid]} text size`}>
           <span className="w-14 shrink-0 text-[11px] leading-tight font-semibold text-slate-600 dark:text-slate-300">{scope === "all" ? "All text size" : "Text size"}</span>
           <button type="button" aria-label="Smaller text" onClick={() => setSize(size - 0.05)} disabled={size <= TEXT_SCALE_MIN} className={btn}>A−</button>
-          <input type="range" min={TEXT_SCALE_MIN * 100} max={TEXT_SCALE_MAX * 100} step={5} value={Math.round(size * 100)} aria-label={`${scope === "all" ? "All text" : ELEMENT[tid]} size, percent`} onChange={(e) => setSize(Number(e.target.value) / 100)} className="h-1.5 min-w-0 flex-1 accent-[#D12014]" />
+          <input type="range" min={TEXT_SCALE_MIN * 100} max={TEXT_SCALE_MAX * 100} step={5} value={Math.round(size * 100)} aria-label={`${scope === "all" ? "All text" : ELEMENT[tid]} size, percent`} onChange={(e) => setSize(Number(e.target.value) / 100)} className="h-1.5 min-w-0 flex-1 accent-acc" />
           <button type="button" aria-label="Larger text" onClick={() => setSize(size + 0.05)} disabled={size >= TEXT_SCALE_MAX} className={btn}>A+</button>
           <span className="w-11 shrink-0 rounded-md bg-slate-100 px-1 py-0.5 text-center text-[11px] font-bold tabular-nums text-slate-800 dark:bg-white/10 dark:text-slate-100" aria-live="polite">{Math.round(size * 100)}%</span>
           <button type="button" onClick={() => setSize(1)} disabled={Math.round(size * 100) === 100} className="shrink-0 rounded-md border border-slate-300 px-1.5 py-1 text-[11px] font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5">Reset</button>
@@ -130,21 +130,21 @@ export function SectionToolbar({ zone, zones, groups, details, cfg, onStyle, onC
           </label>
           <span className="flex items-center gap-1" role="radiogroup" aria-label="Alignment">
             {(["left", "center", "right"] as const).map((a) => (
-              <button key={a} type="button" role="radio" aria-checked={(ts.align ?? "center") === a} aria-label={`Align ${a}`} onClick={() => onStyle(tid, { align: a === "center" ? null : a })} className={cn("h-7 w-8 rounded-md border text-[11px] font-bold", (ts.align ?? "center") === a ? "border-[#D12014] bg-[#D12014]/5 text-[#A91400] dark:text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5")}>{a === "left" ? "⇤" : a === "right" ? "⇥" : "↔"}</button>
+              <button key={a} type="button" role="radio" aria-checked={(ts.align ?? "center") === a} aria-label={`Align ${a}`} onClick={() => onStyle(tid, { align: a === "center" ? null : a })} className={cn("h-7 w-8 rounded-md border text-[11px] font-bold", (ts.align ?? "center") === a ? "border-acc-t bg-acc/5 text-acc-dk-t dark:text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5")}>{a === "left" ? "⇤" : a === "right" ? "⇥" : "↔"}</button>
             ))}
           </span>
           <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">Letter spacing
-            <input type="range" min={0} max={0.3} step={0.01} value={ts.ls ?? 0} aria-label="Letter spacing" onChange={(e) => onStyle(tid, { ls: Number(e.target.value) || null })} className="h-1.5 w-20 accent-[#D12014]" />
+            <input type="range" min={0} max={0.3} step={0.01} value={ts.ls ?? 0} aria-label="Letter spacing" onChange={(e) => onStyle(tid, { ls: Number(e.target.value) || null })} className="h-1.5 w-20 accent-acc" />
           </label>
           <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">Line height
-            <input type="range" min={1} max={2.4} step={0.05} value={ts.lh ?? 1.25} aria-label="Line height" onChange={(e) => onStyle(tid, { lh: Number(e.target.value) })} className="h-1.5 w-20 accent-[#D12014]" />
+            <input type="range" min={1} max={2.4} step={0.05} value={ts.lh ?? 1.25} aria-label="Line height" onChange={(e) => onStyle(tid, { lh: Number(e.target.value) })} className="h-1.5 w-20 accent-acc" />
           </label>
         </div>
         {key === "guest" && (
           <div role="radiogroup" aria-label="Greeting box" className="flex items-center gap-1.5">
             <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Greeting box</span>
             {([[true, "With box"], [false, "Text only"]] as const).map(([v, label]) => (
-              <button key={label} type="button" role="radio" aria-checked={(details.guestGreetingBoxed !== false) === v} onClick={() => onChange({ guestGreetingBoxed: v })} className={cn("rounded-md border px-2.5 py-1 text-[11px] font-bold", (details.guestGreetingBoxed !== false) === v ? "border-[#D12014] bg-[#D12014]/5 text-[#A91400] dark:text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5")}>{label}</button>
+              <button key={label} type="button" role="radio" aria-checked={(details.guestGreetingBoxed !== false) === v} onClick={() => onChange({ guestGreetingBoxed: v })} className={cn("rounded-md border px-2.5 py-1 text-[11px] font-bold", (details.guestGreetingBoxed !== false) === v ? "border-acc-t bg-acc/5 text-acc-dk-t dark:text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5")}>{label}</button>
             ))}
           </div>
         )}

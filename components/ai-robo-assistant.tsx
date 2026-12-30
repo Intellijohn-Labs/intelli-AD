@@ -130,18 +130,18 @@ export function AiRoboAssistant() {
           <div ref={listRef} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-3 text-sm">
             {msgs.map((m) => (
               <div key={m.id} className={cn("flex flex-col gap-1.5", m.from === "me" ? "items-end" : "items-start")}>
-                <p className={cn("max-w-[88%] rounded-2xl px-3 py-2 leading-relaxed whitespace-pre-line", m.from === "me" ? "rounded-br-sm bg-[#D12014] text-white" : "rounded-bl-sm bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-slate-100")}>{m.text}</p>
+                <p className={cn("max-w-[88%] rounded-2xl px-3 py-2 leading-relaxed whitespace-pre-line", m.from === "me" ? "rounded-br-sm bg-acc text-white" : "rounded-bl-sm bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-slate-100")}>{m.text}</p>
                 {m.human && <a href={m.phone ? `https://wa.me/${m.phone.replace(/\D/g, "")}?text=${encodeURIComponent("Hello, I need help with AI Ad Manager.")}` : waLink()} target="_blank" rel="noopener noreferrer" data-robo-human className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-xs font-extrabold text-[#06371a] hover:brightness-95"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Chat on WhatsApp</a>}
               </div>
             ))}
             {thinking && <div className="flex items-end gap-2" role="status" aria-label="Robo is typing"><span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0A0B0D]"><RoboBot mood="thinking" talk size={20} shadow={false} className="rb-pearl" /></span><div className="flex min-h-9 items-center gap-2 rounded-2xl rounded-bl-sm bg-slate-100 px-3 py-2 dark:bg-white/10"><span className="flex items-center gap-1" aria-hidden="true">{[0, 1, 2].map((n) => <span key={n} className="inline-block h-2 w-2 rounded-full bg-slate-600 dark:bg-slate-300" style={{ animation: "robo-dots 1s infinite", animationDelay: `${n * 0.15}s` }} />)}</span><span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Typing…</span></div></div>}
           </div>
           <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Quick questions">
-            {GUIDE_CHIPS.map((c) => <button key={c.label} type="button" onClick={() => ask(c.q)} disabled={thinking} className="no-touch min-h-11 shrink-0 rounded-full border border-slate-300 px-3 text-xs font-bold whitespace-nowrap text-slate-800 hover:border-[#D12014] hover:text-[#D12014] disabled:opacity-50 dark:border-slate-600 dark:text-slate-100">{c.label}</button>)}
+            {GUIDE_CHIPS.map((c) => <button key={c.label} type="button" onClick={() => ask(c.q)} disabled={thinking} className="no-touch min-h-11 shrink-0 rounded-full border border-slate-300 px-3 text-xs font-bold whitespace-nowrap text-slate-800 hover:border-acc-t hover:text-acc-t disabled:opacity-50 dark:border-slate-600 dark:text-slate-100">{c.label}</button>)}
           </div>
           <form onSubmit={(e) => { e.preventDefault(); ask(input); }} className="flex items-center gap-2 border-t border-slate-200 px-3 py-2 dark:border-slate-700">
             <input ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} maxLength={200} aria-label="Ask Robo a question" placeholder="Ask about your wallet, Studio or ads…" className="h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
-            <button type="submit" disabled={thinking || !input.trim()} aria-label="Send question" className="no-touch inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#D12014] text-white hover:bg-[#A91400] disabled:opacity-50"><Send className="h-4 w-4" aria-hidden="true" /></button>
+            <button type="submit" disabled={thinking || !input.trim()} aria-label="Send question" className="no-touch inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-acc text-white hover:bg-acc-dk disabled:opacity-50"><Send className="h-4 w-4" aria-hidden="true" /></button>
           </form>
           <div className="space-y-1 border-t border-slate-200 px-3 py-2 dark:border-slate-700">
             <a href={waLink()} target="_blank" rel="noopener noreferrer" data-robo-wa-footer className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3 py-2 text-sm font-extrabold text-[#06371a] hover:brightness-95"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Chat on WhatsApp · +91 99617 74455</a>
@@ -161,7 +161,7 @@ export function AiRoboAssistant() {
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
           onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}
           aria-label={open ? "Close Robo help chat" : "Open Robo help chat. Drag to move, double-click to reset."} aria-expanded={open} data-robo-trigger title="Drag to move · double-click to reset"
-          className={cn("no-touch group pointer-events-auto flex h-[99px] w-[76px] touch-none items-end justify-center bg-transparent transition-transform duration-150 select-none focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D12014] sm:h-[112px] sm:w-[86px]", dragging ? "scale-105 cursor-grabbing" : "cursor-grab hover:scale-105 active:scale-95")}>
+          className={cn("no-touch group pointer-events-auto flex h-[99px] w-[76px] touch-none items-end justify-center bg-transparent transition-transform duration-150 select-none focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-t sm:h-[112px] sm:w-[86px]", dragging ? "scale-105 cursor-grabbing" : "cursor-grab hover:scale-105 active:scale-95")}>
           <RoboBot mood={mood} wave={waving || dragging} talk={talking} size={86} className="pointer-events-none h-full w-full" />
         </button>
       </div>

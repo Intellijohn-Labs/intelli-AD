@@ -45,7 +45,7 @@ export function WalletDashboard() {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
       <div>
-        <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white"><Wallet className="h-7 w-7 text-[#D12014]" aria-hidden="true" /> Wallet</h1>
+        <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white"><Wallet className="h-7 w-7 text-acc-t" aria-hidden="true" /> Wallet</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Pay for WhatsApp card and video sends, premium template unlocks and newspaper ads from one balance.</p>
       </div>
 
@@ -60,7 +60,7 @@ export function WalletDashboard() {
                 <p className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">Add money</p>
                 <div className="flex flex-wrap gap-2">
                   {TOPUP_PACKS_RUPEES.map((r) => (
-                    <button key={r} type="button" onClick={() => void topup(r)} disabled={busy !== null || !data.demoTopup} data-pack={r} className="btn-fx inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-[#D12014] px-4 text-sm font-extrabold text-white hover:bg-[#A91400] disabled:opacity-50">
+                    <button key={r} type="button" onClick={() => void topup(r)} disabled={busy !== null || !data.demoTopup} data-pack={r} className="btn-fx inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-acc px-4 text-sm font-extrabold text-white hover:bg-acc-dk disabled:opacity-50">
                       {busy === r && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}+ {formatPaise(r * 100)}
                     </button>
                   ))}

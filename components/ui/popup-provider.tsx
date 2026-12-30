@@ -26,7 +26,7 @@ const VARIANT: Record<ToastVariant, { badge: string; bar: string; Icon: typeof C
 const TONE: Record<ModalTone, { badge: string; btn: string; Icon: typeof Trash2; ring: string }> = {
   danger: { badge: "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300", btn: "bg-red-600 hover:bg-red-700 text-white", Icon: Trash2, ring: "ring-red-500/20" },
   wallet: { badge: "bg-gradient-to-br from-[#F5E3A6] to-[#E3BE5C] text-[#3B2A00]", btn: "bg-gradient-to-r from-[#B8860B] to-[#D4A72C] hover:brightness-105 text-[#2B1D00]", Icon: Wallet, ring: "ring-[#E3BE5C]/30" },
-  brand: { badge: "bg-[#D12014]/10 text-[#D12014] dark:bg-[#D12014]/25 dark:text-red-200", btn: "bg-[#D12014] hover:bg-[#A91400] text-white", Icon: CircleHelp, ring: "ring-[#D12014]/20" },
+  brand: { badge: "bg-acc/10 text-acc-t dark:bg-acc/25 dark:text-red-200", btn: "bg-acc hover:bg-acc-dk text-white", Icon: CircleHelp, ring: "ring-acc-t/20" },
 };
 
 /** "Saved. They apply to the next send." -> title "Saved", subtitle "They apply to the next send." */

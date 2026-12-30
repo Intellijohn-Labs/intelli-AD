@@ -656,8 +656,8 @@ export function WeddingStudio() {
     <div role="status" data-unlock-bar className="flex flex-wrap items-center gap-2 rounded-lg border border-[#B8860B]/50 bg-[#FFF8E1] p-2.5 text-xs font-semibold text-[#3B2A00] dark:bg-[#B8860B]/15 dark:text-amber-100">
       <span className="min-w-0 flex-1">✨ <b>{lockedInfo.name}</b> is a premium template: preview and customise freely, unlock it once to send.</span>
       {wallet && wallet.balancePaise < lockedInfo.price
-        ? <Link href="/wallet" className="inline-flex min-h-11 items-center rounded-lg bg-[#D12014] px-3 text-xs font-extrabold text-white">Add money to unlock ({formatPaise(lockedInfo.price)})</Link>
-        : <button type="button" onClick={() => void unlockNow()} disabled={unlocking || !wallet} data-unlock-btn className="btn-fx inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#D12014] px-3 text-xs font-extrabold text-white disabled:opacity-60">{unlocking && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}Unlock Template ({formatPaise(lockedInfo.price)})</button>}
+        ? <Link href="/wallet" className="inline-flex min-h-11 items-center rounded-lg bg-acc px-3 text-xs font-extrabold text-white">Add money to unlock ({formatPaise(lockedInfo.price)})</Link>
+        : <button type="button" onClick={() => void unlockNow()} disabled={unlocking || !wallet} data-unlock-btn className="btn-fx inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-acc px-3 text-xs font-extrabold text-white disabled:opacity-60">{unlocking && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}Unlock Template ({formatPaise(lockedInfo.price)})</button>}
     </div>
   );
   const fmtMs = (ms: number) => (ms >= 60000 ? `${Math.floor(ms / 60000)}m ${((ms % 60000) / 1000).toFixed(1)}s` : `${(ms / 1000).toFixed(1)}s`);
@@ -725,7 +725,7 @@ export function WeddingStudio() {
   const counts = { queued: guests.filter((g) => g.status === "queued").length, sent: guests.filter((g) => g.status === "sent").length, failed: guests.filter((g) => g.status === "failed").length };
 
   const bar = (i: number) => (
-    <button key={steps[i]} type="button" role="tab" aria-selected={tab === steps[i]} onClick={() => setTab(steps[i])} className={cn("flex-1 rounded-lg px-3 py-2 text-sm font-bold transition-colors", tab === steps[i] ? "bg-[#0A0B0D] text-white dark:bg-[#D12014]" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10")}>
+    <button key={steps[i]} type="button" role="tab" aria-selected={tab === steps[i]} onClick={() => setTab(steps[i])} className={cn("flex-1 rounded-lg px-3 py-2 text-sm font-bold transition-colors", tab === steps[i] ? "bg-[#0A0B0D] text-white dark:bg-acc" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10")}>
       <span className="mr-1.5 text-xs opacity-70">{i + 1}</span>{steps[i]}
     </button>
   );
@@ -740,10 +740,10 @@ export function WeddingStudio() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <div role="tablist" aria-label="Card type" className="inline-flex rounded-full border border-slate-300 bg-white p-1 dark:border-slate-600 dark:bg-[#131416]">
           {([["invitation", "Invitation Cards"], ["greeting", "Greeting Cards"]] as const).map(([m, label]) => (
-            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={cn("rounded-full px-4 py-1.5 text-xs font-bold transition-colors", mode === m ? "bg-[#D12014] text-white" : "text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10")}>{label}</button>
+            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={cn("rounded-full px-4 py-1.5 text-xs font-bold transition-colors", mode === m ? "bg-acc text-white" : "text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10")}>{label}</button>
           ))}
         </div>
-        <button type="button" onClick={() => router.push(pathname, { scroll: false })} className="text-xs font-semibold text-slate-600 underline underline-offset-2 hover:text-[#D12014] dark:text-slate-300">← Back to start</button>
+        <button type="button" onClick={() => router.push(pathname, { scroll: false })} className="text-xs font-semibold text-slate-600 underline underline-offset-2 hover:text-acc-t dark:text-slate-300">← Back to start</button>
       </div>
       <p className="kicker reveal-up mb-2">{mode === "greeting" ? "Greeting cards · ആശംസാ കാർഡുകൾ" : "Invitation cards · ക്ഷണക്കത്തുകൾ"}</p>
       <h1 className="reveal-up text-3xl leading-tight font-black tracking-tight text-slate-900 [--i:1] md:text-4xl dark:text-white">{mode === "greeting" ? "Design a festival greeting and send it to everyone on WhatsApp" : "Design an invitation card and send it to every guest on WhatsApp"}</h1>
@@ -763,7 +763,7 @@ export function WeddingStudio() {
                 <div className="relative min-w-0 flex-1">
                   <div ref={pillsRef} onScroll={syncPills} role="tablist" aria-label="Template categories" className="no-scrollbar flex items-center gap-2 overflow-x-auto overscroll-x-contain scroll-smooth px-0.5 py-1">
                     {TEMPLATE_FILTERS.filter((f) => f.id !== "festival").map((f) => (
-                      <button key={f.id} data-pill={f.id} type="button" role="tab" aria-selected={filter === f.id} onClick={() => chooseFilter(f.id)} className={cn("shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors", filter === f.id ? "border-[#D12014] bg-[#D12014] text-white" : "border-slate-300 text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/10")}>{f.label}</button>
+                      <button key={f.id} data-pill={f.id} type="button" role="tab" aria-selected={filter === f.id} onClick={() => chooseFilter(f.id)} className={cn("shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors", filter === f.id ? "border-acc-t bg-acc text-white" : "border-slate-300 text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/10")}>{f.label}</button>
                     ))}
                   </div>
                   {/* Edge fades hint that more categories sit off-screen. */}
@@ -775,12 +775,12 @@ export function WeddingStudio() {
               <ul id="template-grid" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
                 <li>
                   {/* "Upload Custom Card" always leads the picker; once an image is uploaded it becomes the selectable "Your own card" entry. */}
-                  <div className={cn("relative flex h-full flex-col rounded-lg border p-1.5", templateId === CUSTOM_TEMPLATE_ID && d.customCard ? "border-[#D12014] ring-2 ring-[#D12014]" : "border-dashed border-[#D12014]/60 bg-[#D12014]/[0.03]")}>
+                  <div className={cn("relative flex h-full flex-col rounded-lg border p-1.5", templateId === CUSTOM_TEMPLATE_ID && d.customCard ? "border-acc-t ring-2 ring-acc-t" : "border-dashed border-acc-t/60 bg-acc/[0.03]")}>
                     <button type="button" aria-pressed={templateId === CUSTOM_TEMPLATE_ID && !!d.customCard} aria-label={d.customCard ? "Use your uploaded card" : "Upload custom card"} onClick={() => (d.customCard ? (setTemplateId(CUSTOM_TEMPLATE_ID), setSelected(null)) : customRef.current?.click())} className="w-full text-left">
                       <div className="aspect-[1080/1500] w-full overflow-hidden rounded bg-slate-100 dark:bg-white/5">
                         {d.customCard
                           ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={d.customCard} alt="Your uploaded card" draggable={false} className="h-full w-full object-cover" />
-                          : <div className="flex h-full flex-col items-center justify-center gap-2 px-2 text-center"><ImagePlus className="h-7 w-7 text-[#D12014]" aria-hidden="true" /><span className="text-xs font-extrabold text-[#D12014]">{mode === "greeting" ? "Upload Custom Greeting Card" : "Upload Custom Card"}</span><span className="text-[10px] text-slate-600 dark:text-slate-300">PNG, JPG or WebP · we add each guest&apos;s name</span></div>}
+                          : <div className="flex h-full flex-col items-center justify-center gap-2 px-2 text-center"><ImagePlus className="h-7 w-7 text-acc-t" aria-hidden="true" /><span className="text-xs font-extrabold text-acc-t">{mode === "greeting" ? "Upload Custom Greeting Card" : "Upload Custom Card"}</span><span className="text-[10px] text-slate-600 dark:text-slate-300">PNG, JPG or WebP · we add each guest&apos;s name</span></div>}
                       </div>
                       <p className="mt-1.5 text-xs leading-tight font-bold text-slate-900 dark:text-white">{d.customCard ? "Your own card" : mode === "greeting" ? "Upload Your Own Greeting" : "Upload Your Own Card"}</p>
                       <p className="text-[11px] text-slate-600 dark:text-slate-300">{d.customCard ? "Your design + a personalised greeting" : (mode === "greeting" ? "Use your own greeting design" : "Use your own invitation design")}</p>
@@ -797,12 +797,12 @@ export function WeddingStudio() {
                 {mode === "greeting" && (
                   <li>
                     {/* Greeting video: only offered in Greeting Cards mode. */}
-                    <div className={cn("relative flex h-full flex-col rounded-lg border p-1.5", templateId === VIDEO_TEMPLATE_ID && video ? "border-[#D12014] ring-2 ring-[#D12014]" : "border-dashed border-[#D12014]/60 bg-[#D12014]/[0.03]")}>
+                    <div className={cn("relative flex h-full flex-col rounded-lg border p-1.5", templateId === VIDEO_TEMPLATE_ID && video ? "border-acc-t ring-2 ring-acc-t" : "border-dashed border-acc-t/60 bg-acc/[0.03]")}>
                       <button type="button" disabled={videoBusy || !canMp4} aria-pressed={templateId === VIDEO_TEMPLATE_ID && !!video} aria-label={video ? "Use your greeting video" : "Upload greeting video"} onClick={() => (video ? (setTemplateId(VIDEO_TEMPLATE_ID), setSelected(null)) : videoInputRef.current?.click())} className="w-full text-left disabled:opacity-60">
                         <div className="aspect-[1080/1500] w-full overflow-hidden rounded bg-slate-100 dark:bg-white/5">
                           {video
                             ? /* eslint-disable-next-line jsx-a11y/media-has-caption */ <video src={video.url} muted playsInline preload="metadata" className="pointer-events-none h-full w-full object-cover" />
-                            : <div className="flex h-full flex-col items-center justify-center gap-2 px-2 text-center"><Video className="h-7 w-7 text-[#D12014]" aria-hidden="true" />{videoBusy ? <Loader2 className="h-4 w-4 animate-spin text-[#D12014]" aria-hidden="true" /> : <><span className="text-xs font-extrabold text-[#D12014]">Upload Greeting Video</span><span className="text-[10px] text-slate-600 dark:text-slate-300">Max 1 min · MP4/MOV</span></>}</div>}
+                            : <div className="flex h-full flex-col items-center justify-center gap-2 px-2 text-center"><Video className="h-7 w-7 text-acc-t" aria-hidden="true" />{videoBusy ? <Loader2 className="h-4 w-4 animate-spin text-acc-t" aria-hidden="true" /> : <><span className="text-xs font-extrabold text-acc-t">Upload Greeting Video</span><span className="text-[10px] text-slate-600 dark:text-slate-300">Max 1 min · MP4/MOV</span></>}</div>}
                         </div>
                         <p className="mt-1.5 text-xs leading-tight font-bold text-slate-900 dark:text-white">{video ? "Your greeting video" : "Video Greeting"}</p>
                         <p className="text-[11px] text-slate-600 dark:text-slate-300">{video ? `${Math.round(video.info.duration)}s · each guest's name on the video` : "Upload up to 1 minute"}</p>
@@ -821,7 +821,7 @@ export function WeddingStudio() {
                   const on = companyId === c.id && (c.media_type === "video" ? templateId === VIDEO_TEMPLATE_ID && !!video : templateId === CUSTOM_TEMPLATE_ID && !!d.customCard), idx = baseLead + i;
                   return (
                     <li key={c.id} data-company-template={c.id} className={!expanded && idx >= 2 ? (idx >= 5 ? "hidden" : idx >= 3 ? "hidden xl:block" : "hidden sm:block") : undefined}>
-                      <button type="button" onClick={() => void pickCompany(c)} disabled={!!companyBusy || (c.media_type === "video" && !canMp4)} aria-pressed={on} className={cn("relative w-full rounded-lg border p-1.5 text-left card-lift disabled:opacity-60", on ? "border-[#D12014] ring-2 ring-[#D12014]" : "border-slate-200 dark:border-slate-700")}>
+                      <button type="button" onClick={() => void pickCompany(c)} disabled={!!companyBusy || (c.media_type === "video" && !canMp4)} aria-pressed={on} className={cn("relative w-full rounded-lg border p-1.5 text-left card-lift disabled:opacity-60", on ? "border-acc-t ring-2 ring-acc-t" : "border-slate-200 dark:border-slate-700")}>
                         <div className="relative aspect-[1080/1500] w-full overflow-hidden rounded bg-slate-100 dark:bg-white/5">
                           {c.media_type === "video" ? <video src={c.media_url} muted playsInline preload="none" className="pointer-events-none h-full w-full object-cover" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={c.media_url} alt={`${c.title} template`} loading="lazy" decoding="async" draggable={false} onContextMenu={(e) => e.preventDefault()} className="pointer-events-none h-full w-full object-cover select-none" />}
                           {c.premium && <span data-premium-badge className="absolute top-1.5 left-1.5 z-10 rounded-full bg-gradient-to-r from-[#B8860B] to-[#E3BE5C] px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#3B2A00] shadow">{wallet?.unlockedTemplateIds.includes(c.id) ? "✓ UNLOCKED" : `✨ Premium · ${formatPaise(c.unlock_price_paise ?? 0)}`}</span>}
@@ -836,7 +836,7 @@ export function WeddingStudio() {
                 {shown.map((x, i) => (
                   // Collapsed: only the first row shows at each width (2 / 3 / 5 cards, the upload tiles coming first); a selected template further down stays selected.
                   <li key={x.id} style={{ "--i": Math.min(i + lead, 12) } as React.CSSProperties} className={cn("reveal-up", !expanded && i + lead >= 2 ? (i + lead >= 5 ? "hidden" : i + lead >= 3 ? "hidden xl:block" : "hidden sm:block") : undefined)}>
-                    <button type="button" onClick={() => pickTemplate(x)} aria-pressed={templateId === x.id} className={cn("relative w-full rounded-lg border p-1.5 text-left card-lift", templateId === x.id ? "border-[#D12014] ring-2 ring-[#D12014]" : "border-slate-200 dark:border-slate-700")}>
+                    <button type="button" onClick={() => pickTemplate(x)} aria-pressed={templateId === x.id} className={cn("relative w-full rounded-lg border p-1.5 text-left card-lift", templateId === x.id ? "border-acc-t ring-2 ring-acc-t" : "border-slate-200 dark:border-slate-700")}>
                       {(premiumMap[x.id] ? <span data-premium-badge className="absolute top-2.5 left-2.5 z-10 rounded-full bg-gradient-to-r from-[#B8860B] to-[#E3BE5C] px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#3B2A00] shadow">{wallet?.unlockedTemplateIds.includes(x.id) ? "✓ UNLOCKED" : `✨ Premium · ${formatPaise(premiumMap[x.id])}`}</span> : !premiumKnown && x.premium ? <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-gradient-to-r from-[#B8860B] to-[#E3BE5C] px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#3B2A00] shadow">✨ PREMIUM</span> : null)}
                       
                       <div className="aspect-[1080/1500] w-full overflow-hidden rounded bg-slate-100 dark:bg-white/5">
@@ -863,7 +863,7 @@ export function WeddingStudio() {
                 <p className="mb-2 text-xs text-slate-600 dark:text-slate-300">How each guest&apos;s name appears on their card. Shown live on the preview: click it there to edit the wording, drag it into any open spot.</p>
                 <div role="radiogroup" aria-label="Guest greeting format" className="grid gap-2 sm:grid-cols-2">
                   {GREETING_FORMATS.map((f) => (
-                    <button key={f.id} type="button" role="radio" aria-checked={d.guestGreetingFormat === f.id} onClick={() => set({ guestGreetingFormat: f.id as GreetingFormat })} className={cn("card-lift rounded-lg border px-3 py-2 text-left text-xs transition-colors", d.guestGreetingFormat === f.id ? "border-[#D12014] bg-[#D12014]/5 ring-1 ring-[#D12014]" : "border-slate-300 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-white/5")}>
+                    <button key={f.id} type="button" role="radio" aria-checked={d.guestGreetingFormat === f.id} onClick={() => set({ guestGreetingFormat: f.id as GreetingFormat })} className={cn("card-lift rounded-lg border px-3 py-2 text-left text-xs transition-colors", d.guestGreetingFormat === f.id ? "border-acc-t bg-acc/5 ring-1 ring-acc-t" : "border-slate-300 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-white/5")}>
                       <span className="block font-bold text-slate-900 dark:text-white">{f.label}</span>
                       <span className="block text-slate-600 dark:text-slate-300">{greetingText({ guestGreetingFormat: f.id, guestGreetingTemplate: d.guestGreetingTemplate || "With love to {Name}, {Place}", guestCustomPrefix: d.guestCustomPrefix }, SAMPLE_GUEST)}</span>
                     </button>
@@ -872,7 +872,7 @@ export function WeddingStudio() {
                 <div role="radiogroup" aria-label="Greeting box style" className="mt-2 flex items-center gap-2">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Style</span>
                   {([[true, "With box"], [false, "Text only"]] as const).map(([v, label]) => (
-                    <button key={label} type="button" role="radio" aria-checked={(d.guestGreetingBoxed !== false) === v} onClick={() => set({ guestGreetingBoxed: v })} className={cn("rounded-full border px-3 py-1 text-xs font-bold", (d.guestGreetingBoxed !== false) === v ? "border-[#D12014] bg-[#D12014] text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5")}>{label}</button>
+                    <button key={label} type="button" role="radio" aria-checked={(d.guestGreetingBoxed !== false) === v} onClick={() => set({ guestGreetingBoxed: v })} className={cn("rounded-full border px-3 py-1 text-xs font-bold", (d.guestGreetingBoxed !== false) === v ? "border-acc-t bg-acc text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5")}>{label}</button>
                   ))}
                 </div>
                 {d.guestGreetingFormat === "custom" && <Field id="w-prefix" label="Custom greeting (use {Name} and {Place})" className="mt-2"><Input id="w-prefix" value={d.guestGreetingTemplate} maxLength={120} placeholder="e.g. With love to {Name}, {Place}" onChange={(e) => set({ guestGreetingTemplate: e.target.value })} /></Field>}
@@ -891,7 +891,7 @@ export function WeddingStudio() {
                 <p className="mb-2 text-xs text-slate-600 dark:text-slate-300">13 curated English and Malayalam fonts for all the text on the card. Click any text on the card to give just that section its own font.</p>
                 <div role="radiogroup" aria-label="Card font" className="grid gap-2 sm:grid-cols-2">
                   {(fontsOpen ? FONT_STYLES : FONT_STYLES.slice(0, FONTS_COLLAPSED)).map((f) => (
-                    <button key={f.id} type="button" role="radio" aria-checked={(d.fontStyle ?? "default") === f.id} onClick={() => set({ fontStyle: f.id })} className={cn("rounded-lg border px-3 py-2 text-left transition-colors card-lift", (d.fontStyle ?? "default") === f.id ? "border-[#D12014] bg-[#D12014]/5 ring-1 ring-[#D12014]" : "border-slate-300 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-white/5")}>
+                    <button key={f.id} type="button" role="radio" aria-checked={(d.fontStyle ?? "default") === f.id} onClick={() => set({ fontStyle: f.id })} className={cn("rounded-lg border px-3 py-2 text-left transition-colors card-lift", (d.fontStyle ?? "default") === f.id ? "border-acc-t bg-acc/5 ring-1 ring-acc-t" : "border-slate-300 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-white/5")}>
                       <span className="block truncate text-lg leading-snug text-slate-900 dark:text-white" style={f.id === "default" ? undefined : { fontFamily: FONT_STACKS[f.id as Exclude<FontStyle, "default">] }}>{f.label}</span>
                       <span className="block text-[11px] text-slate-600 dark:text-slate-300">{f.hint}</span>
                     </button>
@@ -903,7 +903,7 @@ export function WeddingStudio() {
                   </button>
                 </div>
               </div>
-              <button type="button" onClick={() => setTab("Details")} className="mt-1 rounded-lg bg-[#D12014] px-4 py-2 text-sm font-bold text-white hover:bg-[#A91400]">Next: event details</button>
+              <button type="button" onClick={() => setTab("Details")} className="mt-1 rounded-lg bg-acc px-4 py-2 text-sm font-bold text-white hover:bg-acc-dk">Next: event details</button>
             </section>
           )}
 
@@ -933,21 +933,21 @@ export function WeddingStudio() {
                 {!isCustomMode && !isFestival && <Field id="w-gp" label={cfg.labels.host1}><Input id="w-gp" value={d.groomParents} onChange={(e) => set({ groomParents: e.target.value })} placeholder={cfg.sample.groomParents} /></Field>}
                 {!isCustomMode && cfg.useHost2 && <Field id="w-bp" label={cfg.labels.host2}><Input id="w-bp" value={d.brideParents} onChange={(e) => set({ brideParents: e.target.value })} placeholder="Mr. & Mrs. …" /></Field>}
                 {isCustomMode && (
-                  <div className="space-y-3 rounded-lg border border-[#D12014]/30 bg-[#D12014]/5 p-3 sm:col-span-2">
+                  <div className="space-y-3 rounded-lg border border-acc-t/30 bg-acc/5 p-3 sm:col-span-2">
                     <div className="flex items-center gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={d.customCard ?? ""} alt="" className="h-20 w-14 rounded border border-slate-300 object-cover dark:border-slate-600" />
                       <div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-900 dark:text-white">Your own card</p><p className="text-xs text-slate-700 dark:text-slate-200">Your design is the whole card. Each guest gets their name added; drag it in the live preview to the blank space.</p></div>
                       <button type="button" onClick={() => customRef.current?.click()} className="shrink-0 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-800 hover:bg-white dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/10">Replace</button>
                     </div>
-                    <label className="flex items-start gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={d.showGuestName !== false} onChange={(e) => set({ showGuestName: e.target.checked })} className="mt-0.5 h-4 w-4 accent-[#D12014]" /><span>Show Guest Name on Card<span className="block text-xs font-normal text-slate-700 dark:text-slate-200">Prints the greeting (&ldquo;Dear {"{Name}"}&rdquo;) on each guest&apos;s card. Change its wording in Step 1.</span></span></label>
-                    <label className="flex items-start gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={!!d.printCustomDetails} onChange={(e) => set({ printCustomDetails: e.target.checked })} className="mt-0.5 h-4 w-4 accent-[#D12014]" /><span>Also print event details on the card<span className="block text-xs font-normal text-slate-700 dark:text-slate-200">Off by default: your design already has them. Turn on to add the title, host, date and venue below as text.</span></span></label>
+                    <label className="flex items-start gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={d.showGuestName !== false} onChange={(e) => set({ showGuestName: e.target.checked })} className="mt-0.5 h-4 w-4 accent-acc" /><span>Show Guest Name on Card<span className="block text-xs font-normal text-slate-700 dark:text-slate-200">Prints the greeting (&ldquo;Dear {"{Name}"}&rdquo;) on each guest&apos;s card. Change its wording in Step 1.</span></span></label>
+                    <label className="flex items-start gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={!!d.printCustomDetails} onChange={(e) => set({ printCustomDetails: e.target.checked })} className="mt-0.5 h-4 w-4 accent-acc" /><span>Also print event details on the card<span className="block text-xs font-normal text-slate-700 dark:text-slate-200">Off by default: your design already has them. Turn on to add the title, host, date and venue below as text.</span></span></label>
                   </div>
                 )}
                 {isFestival && (
                   <>
                     {isVideoMode && (
-                      <div className="space-y-3 rounded-lg border border-[#D12014]/30 bg-[#D12014]/5 p-3 sm:col-span-2" data-video-festival-panel>
+                      <div className="space-y-3 rounded-lg border border-acc-t/30 bg-acc/5 p-3 sm:col-span-2" data-video-festival-panel>
                         <div className="grid gap-3 sm:grid-cols-2">
                           <Field id="w-vfest" label="Festival theme / occasion" hint="Fills the greeting title and a footer quote that is burned onto every guest's video.">
                             <Select id="w-vfest" value={d.videoFestival} onChange={(e) => applyVideoFestival(e.target.value, d.videoQuoteLang)}>{VIDEO_FESTIVALS.map((f) => <option key={f.id} value={f.id}>{f.en} · {f.ml}</option>)}<option value="custom">Custom</option></Select>
@@ -955,20 +955,20 @@ export function WeddingStudio() {
                           <div role="group" aria-label="Quote language">
                             <p className="mb-1 text-sm font-semibold text-slate-900 dark:text-white">Quote language</p>
                             <div className="inline-flex rounded-lg border border-slate-300 p-0.5 dark:border-slate-600">
-                              {([["en", "English"], ["ml", "Malayalam"]] as const).map(([v, label]) => <button key={v} type="button" aria-pressed={d.videoQuoteLang === v} onClick={() => applyVideoFestival(d.videoFestival, v)} className={cn("rounded-md px-3 py-1.5 text-sm font-bold", d.videoQuoteLang === v ? "bg-[#D12014] text-white" : "text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10")}>{label}</button>)}
+                              {([["en", "English"], ["ml", "Malayalam"]] as const).map(([v, label]) => <button key={v} type="button" aria-pressed={d.videoQuoteLang === v} onClick={() => applyVideoFestival(d.videoFestival, v)} className={cn("rounded-md px-3 py-1.5 text-sm font-bold", d.videoQuoteLang === v ? "bg-acc text-white" : "text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10")}>{label}</button>)}
                             </div>
                           </div>
                         </div>
                         <Field id="w-vquote" label="Footer greeting quote" hint="Shown near the bottom of the video. Leave blank to hide it. Click it on the video to change its font, colour and size, or drag it. Use {name} anywhere to auto-fill each guest's name.">
                           <Textarea id="w-vquote" rows={2} value={d.videoQuote} onChange={(e) => set({ videoQuote: e.target.value })} placeholder="Pick a festival above, or type your own quote" />
-                          <button type="button" onClick={() => void generateQuote()} disabled={quoteBusy} className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#D12014] px-4 py-2 text-sm font-bold text-white hover:bg-[#A91400] disabled:opacity-60">{quoteBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} {quoteBusy ? "Generating quote…" : "AI: Write Footer Quote"}</button>
+                          <button type="button" onClick={() => void generateQuote()} disabled={quoteBusy} className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-acc px-4 py-2 text-sm font-bold text-white hover:bg-acc-dk disabled:opacity-60">{quoteBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} {quoteBusy ? "Generating quote…" : "AI: Write Footer Quote"}</button>
                           {quoteError && <p role="alert" className="mt-2 text-xs font-semibold text-red-800 dark:text-red-200">{quoteError}</p>}
                         </Field>
                       </div>
                     )}
                     {/* Greeting title and Wish message are intentionally not shown: the saved customTitle / message (and each festival's own wording) still feed the card and the WhatsApp payload. */}
                     <div className="space-y-2 rounded-lg border border-slate-200 p-3 sm:col-span-2 dark:border-slate-700">
-                      <label className="flex items-start gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={d.festivalPhoto} onChange={(e) => set({ festivalPhoto: e.target.checked })} className="mt-0.5 h-4 w-4 accent-[#D12014]" /><span>Add my photo / brand logo<span className="block text-xs font-normal text-slate-700 dark:text-slate-200">Families and businesses can place a photo or logo above the sender name.</span></span></label>
+                      <label className="flex items-start gap-2 text-sm font-semibold text-slate-900 dark:text-white"><input type="checkbox" checked={d.festivalPhoto} onChange={(e) => set({ festivalPhoto: e.target.checked })} className="mt-0.5 h-4 w-4 accent-acc" /><span>Add my photo / brand logo<span className="block text-xs font-normal text-slate-700 dark:text-slate-200">Families and businesses can place a photo or logo above the sender name.</span></span></label>
                       {d.festivalPhoto && (
                         <div className="flex items-center gap-3">
                           {d.photos[0] ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={d.photos[0]} alt="Sender photo or logo" className="h-16 w-16 rounded-full border border-slate-300 object-cover dark:border-slate-600" /> : <span className="flex h-16 w-16 items-center justify-center rounded-full border border-dashed border-slate-400 text-[10px] font-bold text-slate-600 dark:text-slate-300">No image</span>}
@@ -988,9 +988,9 @@ export function WeddingStudio() {
                 {!isFestival && <Field id="w-maps" label="Google Maps link" hint="Optional. Guests get an “Open in Google Maps” button. Without a link, the venue name is searched." className="sm:col-span-2"><Input id="w-maps" type="url" value={d.mapsUrl} onChange={(e) => set({ mapsUrl: e.target.value })} placeholder="https://maps.app.goo.gl/…" /></Field>}
                 {!isFestival && <Field id="w-msg" label="Invitation message / note" className="sm:col-span-2"><Textarea id="w-msg" rows={3} value={d.message} onChange={(e) => set({ message: e.target.value })} /></Field>}
               </div>
-              {!isFestival && (!isCustomMode || d.printCustomDetails) && <div className="rounded-lg border border-[#D12014]/30 bg-[#D12014]/5 p-3">
+              {!isFestival && (!isCustomMode || d.printCustomDetails) && <div className="rounded-lg border border-acc-t/30 bg-acc/5 p-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  <button type="button" onClick={() => void generate()} disabled={aiBusy} className="inline-flex items-center gap-1.5 rounded-full bg-[#D12014] px-4 py-2 text-sm font-bold text-white hover:bg-[#A91400] disabled:opacity-60">{aiBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} {aiBusy ? "Writing…" : "AI: write wording & verses"}</button>
+                  <button type="button" onClick={() => void generate()} disabled={aiBusy} className="inline-flex items-center gap-1.5 rounded-full bg-acc px-4 py-2 text-sm font-bold text-white hover:bg-acc-dk disabled:opacity-60">{aiBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} {aiBusy ? "Writing…" : "AI: write wording & verses"}</button>
                   <span className="text-xs text-slate-700 dark:text-slate-200">Poetic Malayalam / English wording and blessing verses generated from your details.</span>
                 </div>
                 {aiError && <p role="alert" className="mt-2 text-xs font-semibold text-red-800 dark:text-red-200">{aiError}</p>}
@@ -1000,7 +1000,7 @@ export function WeddingStudio() {
                 </div>
               </div>}
               <TextBoxEditor boxes={boxes} selectedId={ovSel} onSelect={(id) => (id ? pickOverlay(id) : setOvSel(null))} onAdd={addTextBox} onChange={patchBox} onDelete={delTextBox} isVideo={isVideoMode} videoDuration={video?.info.duration ?? 60} onReplay={() => setReplayKey((n) => n + 1)} />
-              <button type="button" onClick={() => setTab(mode === "greeting" ? "Guests & share" : "Media")} className="btn-fx rounded-lg bg-[#D12014] px-4 py-2 text-sm font-bold text-white hover:bg-[#A91400]">{mode === "greeting" ? "Next: guests & share" : "Next: photos"}</button>
+              <button type="button" onClick={() => setTab(mode === "greeting" ? "Guests & share" : "Media")} className="btn-fx rounded-lg bg-acc px-4 py-2 text-sm font-bold text-white hover:bg-acc-dk">{mode === "greeting" ? "Next: guests & share" : "Next: photos"}</button>
             </section>
           )}
 
@@ -1024,7 +1024,7 @@ export function WeddingStudio() {
                 </div>
                 {d.photos.length > 0 && <button type="button" onClick={clearPhotos} className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Clear all photos</button>}
               </div>
-              <button type="button" onClick={() => setTab("Guests & share")} className="btn-fx rounded-lg bg-[#D12014] px-4 py-2 text-sm font-bold text-white hover:bg-[#A91400]">Next: guests &amp; share</button>
+              <button type="button" onClick={() => setTab("Guests & share")} className="btn-fx rounded-lg bg-acc px-4 py-2 text-sm font-bold text-white hover:bg-acc-dk">Next: guests &amp; share</button>
             </section>
           )}
 
@@ -1045,7 +1045,7 @@ export function WeddingStudio() {
                       <span>{rateNow > 0 ? `Rate: ${formatPaise(rateNow)}/${isVideoMode ? "video" : "card"}` : "Sending is free right now"}</span>
                       {rateNow > 0 && <span>Estimated: {n} × {formatPaise(rateNow)} = <b>{formatPaise(est)}</b></span>}
                       <span>Wallet: <b className={short ? "text-red-700 dark:text-red-300" : ""}>{formatPaise(wallet.balancePaise)}</b></span>
-                      {(short || wallet.balancePaise === 0) && <Link href="/wallet" data-add-money className="inline-flex min-h-11 items-center font-extrabold text-[#D12014] underline underline-offset-2">Add Money</Link>}
+                      {(short || wallet.balancePaise === 0) && <Link href="/wallet" data-add-money className="inline-flex min-h-11 items-center font-extrabold text-acc-t underline underline-offset-2">Add Money</Link>}
                     </p>
                   );
                 })()}
@@ -1087,8 +1087,8 @@ export function WeddingStudio() {
               <h2 className="min-w-0 truncate text-sm font-bold text-slate-900 max-sm:basis-full dark:text-white">Live preview · {tpl.name}</h2>
               <div className="flex shrink-0 items-center gap-2">
                 {!isVideoMode && <button ref={enlargeRef} type="button" onClick={() => { setSelected(null); scrollBeforeStudio.current = window.scrollY; setStudioOpen(true); }} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 px-2.5 text-[11px] font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/10" title="Open the fullscreen studio"><Maximize2 className="h-3.5 w-3.5" aria-hidden="true" /> Enlarge</button>}
-                {hidden_.length > 0 && <button type="button" onClick={restoreSections} data-restore-sections className="no-touch inline-flex h-8 items-center gap-1 rounded-full border border-[#D12014]/50 bg-[#D12014]/5 px-2.5 text-[11px] font-bold text-[#D12014] hover:bg-[#D12014]/10">↺ Restore removed sections ({hidden_.length})</button>}
-                <button type="button" onClick={resetLayout} disabled={!layoutCustom} className="text-[11px] font-semibold text-slate-600 underline underline-offset-2 hover:text-[#D12014] disabled:cursor-default disabled:opacity-40 disabled:no-underline disabled:hover:text-slate-600 dark:text-slate-300">Reset layout</button>
+                {hidden_.length > 0 && <button type="button" onClick={restoreSections} data-restore-sections className="no-touch inline-flex h-8 items-center gap-1 rounded-full border border-acc-t/50 bg-acc/5 px-2.5 text-[11px] font-bold text-acc-t hover:bg-acc/10">↺ Restore removed sections ({hidden_.length})</button>}
+                <button type="button" onClick={resetLayout} disabled={!layoutCustom} className="text-[11px] font-semibold text-slate-600 underline underline-offset-2 hover:text-acc-t disabled:cursor-default disabled:opacity-40 disabled:no-underline disabled:hover:text-slate-600 dark:text-slate-300">Reset layout</button>
                 {!isVideoMode && <div className="flex items-center gap-0.5 rounded-lg border border-slate-300 p-0.5 dark:border-slate-600" role="group" aria-label="Preview zoom">
                   <button type="button" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(1, Math.round((z - 0.1) * 10) / 10))} disabled={zoom <= 1} className="h-7 w-7 rounded-md text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-100 dark:hover:bg-white/10"><span aria-hidden="true">−</span></button>
                   <button type="button" onClick={() => setZoom(1)} title="Reset zoom" className="h-7 min-w-11 rounded-md px-1 text-[11px] font-bold tabular-nums text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10">{Math.round(zoom * 100)}%</button>
@@ -1127,9 +1127,9 @@ export function WeddingStudio() {
                   <label className="text-xs font-semibold text-slate-800 dark:text-slate-100">Font<Select id="w-qfont" value={d.videoQuoteFont} onChange={(e) => set({ videoQuoteFont: e.target.value as "sans" | "serif" | "manjari" })}><option value="sans">Noto Sans Malayalam</option><option value="serif">Noto Serif Malayalam</option><option value="manjari">Manjari</option></Select></label>
                   <label className="text-xs font-semibold text-slate-800 dark:text-slate-100">Colour<input type="color" aria-label="Quote colour" value={d.videoQuoteColor} onChange={(e) => set({ videoQuoteColor: e.target.value })} className="mt-1 block h-10 w-full cursor-pointer rounded-lg border border-slate-300 dark:border-slate-600" /></label>
                 </div>
-                <label className="block text-xs font-semibold text-slate-800 dark:text-slate-100">Size {Math.round(d.videoQuoteScale * 100)}%<input type="range" aria-label="Quote size" min={60} max={160} value={Math.round(d.videoQuoteScale * 100)} onChange={(e) => set({ videoQuoteScale: Number(e.target.value) / 100 })} className="block h-1.5 w-full accent-[#D12014]" /></label>
+                <label className="block text-xs font-semibold text-slate-800 dark:text-slate-100">Size {Math.round(d.videoQuoteScale * 100)}%<input type="range" aria-label="Quote size" min={60} max={160} value={Math.round(d.videoQuoteScale * 100)} onChange={(e) => set({ videoQuoteScale: Number(e.target.value) / 100 })} className="block h-1.5 w-full accent-acc" /></label>
                 <ColorControls layer="footer-toolbar" label="Quote" color={d.videoQuoteColor} onColor={(c) => set({ videoQuoteColor: c ?? "#FFFFFF" })} pill={d.videoQuoteBackdrop === false ? "none" : d.videoQuotePill} pillColor={d.videoQuotePillColor} onPill={(p) => set({ videoQuotePill: p === "none" ? d.videoQuotePill : p, videoQuoteBackdrop: p !== "none" })} onPillColor={(c) => set({ videoQuotePillColor: c })} />
-                <button type="button" onClick={() => set({ videoQuoteX: null, videoQuoteY: null })} className="text-xs font-bold text-[#D12014] underline">Reset position</button>
+                <button type="button" onClick={() => set({ videoQuoteX: null, videoQuoteY: null })} className="text-xs font-bold text-acc-t underline">Reset position</button>
               </div>
             ) : selected ? (
               <div className="mx-auto w-full max-w-[420px]">

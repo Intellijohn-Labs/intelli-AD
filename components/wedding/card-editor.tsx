@@ -61,9 +61,9 @@ export function CardEditOverlay({ zones, groups, details, selected, onSelect, on
       <div ref={frame} className="pointer-events-none absolute inset-0" aria-hidden="true">
         {guide && (
           <>
-            <div className={`absolute inset-y-0 border-l border-dotted ${Math.abs(guide.x - CARD_W / 2) < 8 ? "border-[#D12014]" : "border-slate-500/70"}`} style={{ left: pct(guide.x, CARD_W) }} />
-            <div className={`absolute inset-x-0 border-t border-dotted ${Math.abs(guide.y - CARD_H / 2) < 8 ? "border-[#D12014]" : "border-slate-500/70"}`} style={{ top: pct(guide.y, CARD_H) }} />
-            <div className="absolute inset-y-0 left-1/2 border-l border-dotted border-[#D12014]/30" /><div className="absolute inset-x-0 top-1/2 border-t border-dotted border-[#D12014]/30" />
+            <div className={`absolute inset-y-0 border-l border-dotted ${Math.abs(guide.x - CARD_W / 2) < 8 ? "border-acc-t" : "border-slate-500/70"}`} style={{ left: pct(guide.x, CARD_W) }} />
+            <div className={`absolute inset-x-0 border-t border-dotted ${Math.abs(guide.y - CARD_H / 2) < 8 ? "border-acc-t" : "border-slate-500/70"}`} style={{ top: pct(guide.y, CARD_H) }} />
+            <div className="absolute inset-y-0 left-1/2 border-l border-dotted border-acc-t/30" /><div className="absolute inset-x-0 top-1/2 border-t border-dotted border-acc-t/30" />
           </>
         )}
       </div>
@@ -101,7 +101,7 @@ export function CardEditOverlay({ zones, groups, details, selected, onSelect, on
               if (z.id === "photo") { const r = e.currentTarget.getBoundingClientRect(); onPickPhoto(z.dual && e.clientX - r.left > r.width / 2 ? 1 : 0); return; }
               onSelect(z.id);
             }}
-            className={`group absolute ${mk || isLogo ? "touch-none" : ""} cursor-pointer rounded-sm outline-offset-2 transition ${on ? "outline-2 outline-solid outline-[#D12014] bg-[#D12014]/[0.06]" : "outline-1 outline-transparent hover:outline-dashed hover:outline-[#D12014]"} focus-visible:outline-dashed focus-visible:outline-[#D12014]`}
+            className={`group absolute ${mk || isLogo ? "touch-none" : ""} cursor-pointer rounded-sm outline-offset-2 transition ${on ? "outline-2 outline-solid outline-acc-t bg-acc/[0.06]" : "outline-1 outline-transparent hover:outline-dashed hover:outline-acc-t"} focus-visible:outline-dashed focus-visible:outline-acc-t`}
             style={{ left: pct(z.x, CARD_W), top: pct(z.y, CARD_H), width: pct(z.w, CARD_W), height: pct(z.h, CARD_H) }}
           >
             {on && mk && (
@@ -115,10 +115,10 @@ export function CardEditOverlay({ zones, groups, details, selected, onSelect, on
                   onScaleText(z.id as TextId, Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_MIN, r0.scale0 * (1 + dxPx * 0.004))));
                 }}
                 onPointerUp={() => { resizeRef.current = null; }} onPointerCancel={() => { resizeRef.current = null; }} onClick={(e) => e.stopPropagation()}
-                className="absolute -right-2 -bottom-2 z-20 h-4 w-4 cursor-nwse-resize touch-none rounded-full border-2 border-white bg-[#D12014] shadow"
+                className="absolute -right-2 -bottom-2 z-20 h-4 w-4 cursor-nwse-resize touch-none rounded-full border-2 border-white bg-acc shadow"
               />
             )}
-            {!guide && <span className="pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-[#D12014] px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 shadow transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{LABEL[z.id]}</span>}
+            {!guide && <span className="pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-acc px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 shadow transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{LABEL[z.id]}</span>}
           </button>
         );
       })}
@@ -127,7 +127,7 @@ export function CardEditOverlay({ zones, groups, details, selected, onSelect, on
         // Zones span the content width, the photo(s) sit centred: one pill centred, or one either side of the centre line.
         const tx = z.dual ? (i === 0 ? "-100%" : "0%") : "-50%", zc = z.x + z.w / 2, left = z.dual ? zc + (i === 0 ? -8 : 8) : zc;
         return (
-          <button key={`rm-${i}`} type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => onRemovePhoto(i)} style={{ left: pct(left, CARD_W), top: pct(z.y + 8, CARD_H), transform: `translateX(${tx})` }} className="absolute z-10 inline-flex items-center gap-0.5 rounded-full bg-black/75 px-2 py-1 text-[11px] font-bold text-white shadow hover:bg-[#D12014] focus-visible:ring-2 focus-visible:ring-white"><span aria-hidden="true">✕</span> Remove</button>
+          <button key={`rm-${i}`} type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => onRemovePhoto(i)} style={{ left: pct(left, CARD_W), top: pct(z.y + 8, CARD_H), transform: `translateX(${tx})` }} className="absolute z-10 inline-flex items-center gap-0.5 rounded-full bg-black/75 px-2 py-1 text-[11px] font-bold text-white shadow hover:bg-acc focus-visible:ring-2 focus-visible:ring-white"><span aria-hidden="true">✕</span> Remove</button>
         );
       }))}
     </>

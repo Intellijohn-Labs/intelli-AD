@@ -91,7 +91,7 @@ export function MediaHub() {
         <h2 id="media-h" className={cn(DISPLAY, "text-3xl leading-[1.05] font-black tracking-tight text-slate-900 md:text-5xl dark:text-white")}>
           {lang === "en" ? (
             <>
-              What <span className="text-[#D12014]">media</span> are you looking for?
+              What <span className="text-acc-t">media</span> are you looking for?
             </>
           ) : (
             tl("What media are you looking for?", "ഏത് മാധ്യമത്തിലാണ് പരസ്യം നൽകേണ്ടത്?")
@@ -132,10 +132,10 @@ export function MediaHub() {
               {live ? (
                 <Link
                   href={href}
-                  className="mt-5 flex items-center justify-between rounded-lg bg-[#0A0B0D] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#17181C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D12014] active:scale-[0.98] dark:bg-[#FFFFFF] dark:text-slate-950 dark:hover:bg-[#D12014] dark:hover:text-white"
+                  className="mt-5 flex items-center justify-between rounded-lg bg-[#0A0B0D] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#17181C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-t active:scale-[0.98] dark:bg-[#FFFFFF] dark:text-slate-950 dark:hover:bg-acc dark:hover:text-white"
                 >
                   {t("Explore")}
-                  <ArrowRight className="h-4 w-4 transition-all duration-200 group-hover:translate-x-1 group-hover:text-[#E83E32] dark:group-hover:text-white" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 transition-all duration-200 group-hover:translate-x-1 group-hover:text-acc-hi-t dark:group-hover:text-white" aria-hidden="true" />
                 </Link>
               ) : (
                 <button

@@ -52,9 +52,9 @@ export function EditorialLanding() {
     <>
       <section className="mx-auto grid max-w-[94rem] items-center gap-10 px-4 pt-12 pb-10 sm:px-6 sm:pt-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16 lg:px-8">
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/70 bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"><span className="h-1.5 w-1.5 rounded-full bg-[#D12014]" aria-hidden="true" />{t("Kerala's newspaper advertising desk")}</p>
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/70 bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)]"><span className="h-1.5 w-1.5 rounded-full bg-acc" aria-hidden="true" />{t("Kerala's newspaper advertising desk")}</p>
           <h1 className="mt-4 text-[2.5rem] leading-[1.05] font-extrabold tracking-[-0.03em] text-[#0A0B0D] sm:text-6xl">
-            {t("Put your notice in print,")} <span className="bg-gradient-to-r from-[#D12014] to-[#E83E32] bg-clip-text text-transparent">{t("across Kerala")}</span>.
+            {t("Put your notice in print,")} <span className="bg-gradient-to-r from-acc to-acc-hi bg-clip-text text-transparent">{t("across Kerala")}</span>.
           </h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
             {t("Classifieds, display, obituary and tender ads in the state's leading dailies, priced from each paper's official tariff sheet and released the same day.")}
@@ -70,7 +70,7 @@ export function EditorialLanding() {
       <section aria-labelledby="pubs-h" className="mx-auto max-w-[94rem] px-4 pb-14 sm:px-6 lg:px-8">
         <div className="mb-5 flex items-end justify-between gap-4">
           <h2 id="pubs-h" className="text-2xl font-extrabold tracking-[-0.03em] sm:text-3xl">{t("The papers on our desk")}</h2>
-          <Link href="/newspaper" className="text-sm font-semibold text-[#D12014] hover:underline">{t("All publications")} →</Link>
+          <Link href="/newspaper" className="text-sm font-semibold text-acc-t hover:underline">{t("All publications")} →</Link>
         </div>
         <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
           {papers.map((p) => {
@@ -102,7 +102,7 @@ export function EditorialLanding() {
           <ol className="mt-8 grid gap-6 md:grid-cols-3">
             {STEPS.map((s) => (
               <li key={s.n} className="relative rounded-2xl border border-slate-200/70 bg-[#F3F3F4] p-5">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#0A0B0D] text-sm font-bold text-white tabular-nums dark:bg-[#D12014]">{s.n}</span>
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#0A0B0D] text-sm font-bold text-white tabular-nums dark:bg-acc">{s.n}</span>
                 <s.icon className="absolute top-5 right-5 h-5 w-5 text-slate-400" aria-hidden="true" />
                 <h3 className="mt-4 text-base font-bold tracking-[-0.02em]">{t(s.title)}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{t(s.body)}</p>

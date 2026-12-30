@@ -93,7 +93,7 @@ export function Step1Selection() {
   const tag = "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] leading-none font-semibold";
   const cardMotion = {};
   const Tick = () => (
-    <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }} className="absolute top-3 right-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#D12014] text-white" aria-hidden="true">
+    <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }} className="absolute top-3 right-3 flex h-5 w-5 items-center justify-center rounded-full bg-acc text-white" aria-hidden="true">
       <Check className="h-3 w-3" />
     </motion.span>
   );

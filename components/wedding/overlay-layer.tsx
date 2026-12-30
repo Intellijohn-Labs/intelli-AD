@@ -28,7 +28,7 @@ export function OverlayHitLayer({ items, selectedId, onMove, onSelect, interacti
           onPointerUp={interactive ? () => { if (drag.current && !drag.current.moved) onSelect(it.id); drag.current = null; } : undefined}
           onPointerCancel={interactive ? () => { drag.current = null; } : undefined}
           onKeyDown={interactive ? (e) => { if (!e.key.startsWith("Arrow")) { if (e.key === "Enter") onSelect(it.id); return; } e.preventDefault(); const st = e.shiftKey ? 5 : 1; put(it, it.x + (e.key === "ArrowRight" ? st : e.key === "ArrowLeft" ? -st : 0), it.y + (e.key === "ArrowDown" ? st : e.key === "ArrowUp" ? -st : 0)); } : undefined}
-          className={cn("pointer-events-auto absolute touch-none", interactive && "cursor-grab active:cursor-grabbing", selectedId === it.id ? "outline-2 outline-offset-2 outline-solid outline-[#D12014]" : interactive ? "hover:outline-1 hover:outline-offset-2 hover:outline-dashed hover:outline-[#D12014]" : "pointer-events-none")}
+          className={cn("pointer-events-auto absolute touch-none", interactive && "cursor-grab active:cursor-grabbing", selectedId === it.id ? "outline-2 outline-offset-2 outline-solid outline-acc-t" : interactive ? "hover:outline-1 hover:outline-offset-2 hover:outline-dashed hover:outline-acc-t" : "pointer-events-none")}
           style={{ left: `${it.x}%`, top: `${it.y}%`, width: `${it.w}%`, height: `${it.h}%`, transform: "translate(-50%, -50%)" }}
         />
       ))}

@@ -198,8 +198,8 @@ export function Step2Compose() {
       <div>
         <div className="space-y-6">
           {!isText && (
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#D12014]/30 bg-[#D12014]/5 p-3">
-              <button type="button" onClick={() => setPrintOpen(true)} className="inline-flex items-center gap-1.5 rounded-full bg-[#D12014] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#A91400]">
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-acc-t/30 bg-acc/5 p-3">
+              <button type="button" onClick={() => setPrintOpen(true)} className="inline-flex items-center gap-1.5 rounded-full bg-acc px-3.5 py-1.5 text-xs font-bold text-white hover:bg-acc-dk">
                 <Printer className="h-3.5 w-3.5" aria-hidden="true" /> Print-Ready Ad Generator
               </button>
               <span className="flex-1 text-xs text-zinc-700 dark:text-slate-200">Turn rough details into an authentic Kerala newspaper layout (reverse header, double-rule box or obituary frame) as a 300 dpi PNG for your ad artwork.</span>
@@ -311,7 +311,7 @@ export function Step2Compose() {
                           const on = tintOf(field.value).id === c.id;
                           return (
                             <button key={c.id} type="button" role="radio" aria-checked={on} aria-label={`${c.label} (${c.hex})`} title={`${c.label} · ${c.use}`} onClick={() => field.onChange(c.id)}
-                              className={cn("group flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-xs font-semibold transition-all", on ? "border-[#D12014] bg-[#D12014]/5 ring-2 ring-[#D12014]/20" : "border-slate-200 hover:border-slate-300")}>
+                              className={cn("group flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-xs font-semibold transition-all", on ? "border-acc-t bg-acc/5 ring-2 ring-acc-t/20" : "border-slate-200 hover:border-slate-300")}>
                               <span className="h-6 w-6 rounded-full border border-black/15" style={{ backgroundColor: c.hex }} aria-hidden="true" />
                               <span className="whitespace-nowrap">{c.label}</span>
                             </button>

@@ -18,6 +18,8 @@
   --color-teal-50: #FEF2F1; --color-teal-100: #FDE0DE; --color-teal-200: #FBC1BD; --color-teal-300: #F5928B; --color-teal-400: #EE6A60; --color-teal-500: #E83E32; --color-teal-600: #D12014; --color-teal-700: #A91400; --color-teal-800: #8A1000; --color-teal-900: #5C0B00; --color-teal-950: #0A0B0D;
   --color-sky-50: #FEF2F1; --color-sky-100: #FDE0DE; --color-sky-200: #FBC1BD; --color-sky-300: #F5928B; --color-sky-400: #EE6A60; --color-sky-500: #E83E32; --color-sky-600: #D12014; --color-sky-700: #A91400;
   --color-cyan-400: #EE6A60; --color-cyan-500: #E83E32; --color-cyan-600: #D12014;
+  /* Accent tokens: the brand red by default; html.agency-theme (partners) re-points them to navy / amber. -t = foreground use (text, borders, rings). */
+  --color-acc: #D12014; --color-acc-t: #D12014; --color-acc-hi: #E83E32; --color-acc-hi-t: #E83E32; --color-acc-dk: #A91400; --color-acc-dk-t: #A91400;
   --color-paper: #F3F3F4;
   --color-paper-dark: #F1F5F9;
   --color-ink: #0A0B0D;
@@ -98,7 +100,7 @@ html.dark { color-scheme: dark; }
   --color-navy-950: color-mix(in oklab, var(--brand) 12%, white);
 }
 .dark body { background-color: #0A0B0D; background-image: none; color: #FFFFFF; }
-.dark :focus-visible { outline-color: #E83E32; }
+.dark :focus-visible { outline-color: var(--color-acc-hi-t); }
 /* Surfaces that were white become deep slate. */
 .dark .bg-white { background-color: #131416; }
 .dark [class*="bg-white/"] { background-color: #131416; }
@@ -120,7 +122,7 @@ html.dark { color-scheme: dark; }
 .sketch-underline { position: relative; display: inline-block; }
 .sketch-underline::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -0.12em; height: 0.14em; border-radius: 999px;
-  background: #D12014; transform-origin: left; transform: scaleX(0) rotate(-0.6deg);
+  background: var(--color-acc); transform-origin: left; transform: scaleX(0) rotate(-0.6deg);
   animation: sketch-in 0.9s 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 @keyframes sketch-in { to { transform: scaleX(1) rotate(-0.6deg); } }
@@ -272,7 +274,7 @@ input[type="range"].range-ink::-moz-range-thumb { width: 18px; height: 18px; bor
 .btn-ink:hover { background: #17181C; transform: translateY(-1px); }
 .btn-paper { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 12px; border: 1px solid rgb(226 232 240); background: #fff; color: #0A0B0D; font-weight: 600; padding: .7rem 1.25rem; box-shadow: 0 1px 2px rgba(15,23,42,.05); transition: background .15s, transform .15s; }
 .btn-paper:hover { background: #F3F3F4; transform: translateY(-1px); }
-.kicker { font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #D12014; }
+.kicker { font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--color-acc-t); }
 /* Newsprint column cut-out for ad proofs (the only warm paper left in the UI). */
 .newsprint { background-color: #F6F3EC; }
 
@@ -304,8 +306,8 @@ input[type="range"].range-ink::-moz-range-thumb { width: 18px; height: 18px; bor
 .dark .border-teal-200, .dark .border-teal-300, .dark .border-blue-100, .dark .border-blue-200, .dark .border-blue-300 { border-color: rgb(232 62 50 / 0.5); }
 .dark .text-teal-600, .dark .text-teal-700, .dark .text-teal-800, .dark .text-blue-600, .dark .text-blue-700, .dark .text-blue-800 { color: #F5928B; }
 /* buttons that are ink on light must lift off a dark page */
-.dark .btn-ink { background: #D12014; box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 14px -6px rgba(209,32,20,.55); }
-.dark .btn-ink:hover { background: #E83E32; }
+.dark .btn-ink { background: var(--color-acc); box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 14px -6px rgba(209,32,20,.55); }
+.dark .btn-ink:hover { background: var(--color-acc-hi); }
 .dark .btn-paper { background: #131416; border-color: #35363B; color: #F4F4F5; box-shadow: none; }
 .dark .btn-paper:hover { background: #1A1B1E; }
 /* newsprint clippings stay light paper with dark ink in both themes */
@@ -506,31 +508,47 @@ html.dark .proof-sheet .border-stone-800, html.dark .proof-sheet .border-slate-8
 .rb-bar.b1 { animation-delay: 0.1s !important; } .rb-bar.b2 { animation-delay: 0.22s !important; } .rb-bar.b3 { animation-delay: 0.05s !important; } .rb-bar.b4 { animation-delay: 0.3s !important; }
 @media (prefers-reduced-motion: reduce) { .rb *, .rb { animation: none !important; } }
 
-/* ───────────── Agency / Partner panel theme (/agency/*) ─────────────
-   Deep Navy #0A2472 (primary) + Golden Amber #FFBA08 (accent). Scoped to the wrapper in app/agency/layout.tsx (and the
-   header while on /agency): the app's blue / sky / navy / teal / cyan scales point at red, so re-pointing the variables on
-   this element re-themes everything under it and nothing outside it. Errors keep Tailwind's own red. */
-.agency-theme {
+/* ───────────── Agency / Partner theme (whole app while an approved partner is signed in) ─────────────
+   Deep Navy #0A2472 (primary) + Golden Amber #FFBA08 (accent). lib/auth.tsx puts the `agency-theme` class on <html> for approved
+   partners and removes it on sign-out, so guests and customers always get the red theme. The app's blue / sky / navy / teal / cyan
+   scales and the --color-acc* tokens point at red by default; re-pointing the variables here re-themes everything. Errors keep
+   Tailwind's own red-* scale and the dark-mode toggle keeps working (dark values below). */
+.agency-theme, .agency-theme .dark {
 	--color-navy-50: #EEF2FB; --color-navy-100: #DCE5F7; --color-navy-200: #B9C9EF; --color-navy-300: #8CA4DE; --color-navy-400: #5A78C6;
 	--color-navy-500: #2F4FA3; --color-navy-600: #0A2472; --color-navy-700: #0A2472; --color-navy-800: #071B57; --color-navy-900: #04123B; --color-navy-950: #020A24;
 	--color-blue-50: #EEF2FB; --color-blue-100: #DCE5F7; --color-blue-200: #B9C9EF; --color-blue-300: #8CA4DE; --color-blue-400: #5A78C6;
 	--color-blue-500: #2F4FA3; --color-blue-600: #0A2472; --color-blue-700: #0A2472; --color-blue-800: #071B57; --color-blue-900: #04123B; --color-blue-950: #020A24;
 	--color-teal-50: #EEF2FB; --color-teal-100: #DCE5F7; --color-teal-200: #B9C9EF; --color-teal-300: #8CA4DE; --color-teal-400: #5A78C6;
 	--color-teal-500: #2F4FA3; --color-teal-600: #0A2472; --color-teal-700: #0A2472; --color-teal-800: #071B57; --color-teal-900: #04123B; --color-teal-950: #020A24;
-	/* sky / cyan = the amber accent (used for highlights, "Add money", links on dark surfaces) */
+	/* sky / cyan = the amber accent (highlights, "Add money", links on dark surfaces) */
 	--color-sky-50: #FFF8E1; --color-sky-100: #FFEFB8; --color-sky-200: #FFD35C; --color-sky-300: #FFBA08; --color-sky-400: #F5AB00;
 	--color-sky-500: #E09E00; --color-sky-600: #B87F00; --color-sky-700: #8A5F00;
 	--color-cyan-400: #FFC83A; --color-cyan-500: #FFBA08; --color-cyan-600: #E09E00;
+	/* former brand-red accents */
+	--color-acc: #0A2472; --color-acc-t: #0A2472; --color-acc-hi: #1A3A9E; --color-acc-hi-t: #0A2472; --color-acc-dk: #071B57; --color-acc-dk-t: #071B57;
 	/* shared <Button> primary: navy + white text in light mode */
 	--ui-primary: #0A2472; --ui-primary-hover: #071B57; --ui-primary-fg: #FFFFFF;
 }
-.agency-theme :focus-visible, .agency-theme:focus-visible { outline-color: #0A2472; }
-.dark .agency-theme {
-	/* a touch lighter than #0A2472 so navy buttons still read on the near-black surfaces; hover goes to the true #0A2472 */
+/* (the selector above also covers nested .dark elements: the app's own .dark rule would otherwise put the red ramps back on them) */
+/* Dark surfaces: the dark theme (html.dark), and always-dark areas such as the header (a .dark element inside html.agency-theme). */
+.dark.agency-theme, .dark .agency-theme, .agency-theme .dark {
 	--color-blue-600: #1A3A9E; --color-blue-700: #1A3A9E; --color-blue-800: #0A2472;
 	--color-navy-600: #1A3A9E; --color-navy-700: #1A3A9E; --color-navy-800: #0A2472;
 	--color-teal-600: #1A3A9E; --color-teal-700: #1A3A9E; --color-teal-800: #0A2472;
-	/* shared <Button> primary: amber with navy text in dark mode */
+	/* a touch lighter than #0A2472 so navy fills still read on near-black; text, borders and rings turn amber */
+	--color-acc: #1A3A9E; --color-acc-t: #FFBA08; --color-acc-hi: #2F4FA3; --color-acc-hi-t: #FFBA08; --color-acc-dk: #0A2472; --color-acc-dk-t: #FFBA08;
+	/* shared <Button> primary: amber with navy text on dark */
 	--ui-primary-dark: #FFBA08; --ui-primary-dark-hover: #FFC83A; --ui-primary-dark-fg: #0A2472;
 }
-.dark .agency-theme :focus-visible, .dark .agency-theme:focus-visible { outline-color: #FFBA08; }
+/* Partner dark mode: the app's own dark rules above hard-code reds for the red-accent family (lines ~305-308, 338); re-point them to navy / amber. */
+.dark.agency-theme, .dark .agency-theme, .agency-theme .dark {
+	--color-navy-50: #0B1330; --color-navy-100: #101C48; --color-navy-200: #162A66; --color-navy-300: #1F3A8A; --color-navy-400: #FFBA08;
+	--color-navy-900: #071B57; --color-navy-950: #04123B;
+}
+:is(.dark.agency-theme, .dark .agency-theme, .agency-theme .dark) :is(.bg-teal-50, .bg-teal-100, .bg-blue-50, .bg-blue-100, .bg-navy-50, .bg-navy-100) { background-color: rgb(26 58 158 / 0.28); }
+:is(.dark.agency-theme, .dark .agency-theme, .agency-theme .dark) :is(.border-teal-200, .border-teal-300, .border-blue-100, .border-blue-200, .border-blue-300) { border-color: rgb(255 186 8 / 0.5); }
+:is(.dark.agency-theme, .dark .agency-theme, .agency-theme .dark) :is(.text-teal-600, .text-teal-700, .text-teal-800, .text-blue-600, .text-blue-700, .text-blue-800) { color: #FFBA08; }
+:is(.dark.agency-theme, .dark .agency-theme, .agency-theme .dark) .btn-ink { box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 14px -6px rgba(26,58,158,.6); }
+/* soft red glows / hover halos on cards and buttons */
+.agency-theme .card-lift:hover { box-shadow: 0 14px 28px -12px rgba(10, 36, 114, 0.35), 0 0 0 1px rgba(10, 36, 114, 0.28); }
+.agency-theme .btn-fx:not(:disabled):hover { box-shadow: 0 8px 22px -8px rgba(10, 36, 114, 0.55); }

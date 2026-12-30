@@ -13,7 +13,7 @@ function Row({ label, sub, value, negative, strong, muted }: { label: string; su
         <p>{label}</p>
         {sub && <p className="text-xs font-normal text-zinc-500 dark:text-slate-200">{sub}</p>}
       </div>
-      <p className={cn("font-semibold tracking-tight tabular-nums", strong && "dark:text-[#E83E32] dark:[text-shadow:0_0_18px_rgba(232,62,50,0.35)]", negative && "font-semibold text-emerald-700 dark:text-[#E83E32]")}>
+      <p className={cn("font-semibold tracking-tight tabular-nums", strong && "dark:text-acc-hi-t dark:[text-shadow:0_0_18px_rgba(232,62,50,0.35)]", negative && "font-semibold text-emerald-700 dark:text-acc-hi-t")}>
         {negative && value > 0 ? "−" : ""}
         {formatINR(value, { decimals: true })}
       </p>

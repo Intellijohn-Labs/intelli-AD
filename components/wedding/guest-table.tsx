@@ -62,7 +62,7 @@ export function GuestTable({ guests, onChange, busyId, onSend, onPreview, cooldo
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => onChange((cur) => [...cur, { id: newId(), name: "", place: "", phone: "", status: "pending" }])} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A0B0D] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#17181C] dark:bg-[#D12014] dark:hover:bg-[#E83E32]"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add guest</button>
+        <button type="button" onClick={() => onChange((cur) => [...cur, { id: newId(), name: "", place: "", phone: "", status: "pending" }])} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A0B0D] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#17181C] dark:bg-acc dark:hover:bg-acc-hi"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add guest</button>
         <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"><FileUp className="h-3.5 w-3.5" aria-hidden="true" /> Bulk upload CSV</button>
         <button type="button" onClick={downloadSample} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"><Download className="h-3.5 w-3.5" aria-hidden="true" /> Download sample CSV</button>
         <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv" className="sr-only" aria-label="Upload a CSV guest list" onChange={(e) => { void importCsv(e.target.files?.[0]); e.target.value = ""; }} />
@@ -73,7 +73,7 @@ export function GuestTable({ guests, onChange, busyId, onSend, onPreview, cooldo
         <div className="mb-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
           <label htmlFor="paste-guests" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">One guest per line: Name, Place, WhatsApp number (copy straight from Excel / Google Sheets)</label>
           <Textarea id="paste-guests" rows={5} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={"Suresh Kumar, Thrissur, 98470 12345\nMary Joseph, Kottayam, 9946012345"} />
-          <button type="button" onClick={importPaste} disabled={!paste.trim()} className="mt-2 rounded-lg bg-[#D12014] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#A91400] disabled:opacity-50">Add these guests</button>
+          <button type="button" onClick={importPaste} disabled={!paste.trim()} className="mt-2 rounded-lg bg-acc px-3 py-1.5 text-xs font-bold text-white hover:bg-acc-dk disabled:opacity-50">Add these guests</button>
         </div>
       )}
       {guests.length === 0 ? (

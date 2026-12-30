@@ -6,6 +6,7 @@ import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { NewspaperMastheadBar } from "@/components/layout/newspaper-masthead-bar";
 import { Providers } from "@/components/providers";
+import { AGENCY_THEME_INIT_SCRIPT } from "@/lib/agency-theme";
 import { THEME_INIT_SCRIPT } from "@/components/theme-provider";
 import { SPLASH_INIT_SCRIPT } from "@/components/brand/splash-script";
 import { SplashLoader } from "@/components/brand/splash-loader";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning className={jakarta.variable}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: AGENCY_THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SPLASH_INIT_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

@@ -150,7 +150,7 @@ export function DispatchLog({ refreshKey, cooldownLeft, onReplied, hasReplied }:
 
       <div role="tablist" aria-label="Filter dispatches" className="mt-3 flex flex-wrap gap-1.5">
         {(["all", "sent", "queued", "failed"] as const).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("rounded-full border px-3 py-1 text-xs font-bold", tab === t ? "border-[#D12014] bg-[#D12014] text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5")}>
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("rounded-full border px-3 py-1 text-xs font-bold", tab === t ? "border-acc-t bg-acc text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5")}>
             {t === "all" ? "All" : LABEL[t]}<span className="ml-1 opacity-80">{t === "all" ? counts.total : counts[t]}</span>
           </button>
         ))}
@@ -172,7 +172,7 @@ export function DispatchLog({ refreshKey, cooldownLeft, onReplied, hasReplied }:
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-slate-200 align-top dark:border-slate-700">
-                  <td className="px-3 py-2"><div className="font-semibold text-slate-900 dark:text-white">{r.guestName}{r.kind === "video" && <span className="ml-1.5 rounded bg-[#D12014] px-1.5 py-0.5 align-middle text-[9px] font-extrabold tracking-wide text-white">VIDEO</span>}</div><div className="text-xs text-slate-600 tabular-nums dark:text-slate-300">+{r.phone}</div>{cooldownLeft(r.phone) > 0 && <div className="mt-1"><CooldownPill leftMs={cooldownLeft(r.phone)} onReplied={() => onReplied(r.phone)} /></div>}</td>
+                  <td className="px-3 py-2"><div className="font-semibold text-slate-900 dark:text-white">{r.guestName}{r.kind === "video" && <span className="ml-1.5 rounded bg-acc px-1.5 py-0.5 align-middle text-[9px] font-extrabold tracking-wide text-white">VIDEO</span>}</div><div className="text-xs text-slate-600 tabular-nums dark:text-slate-300">+{r.phone}</div>{cooldownLeft(r.phone) > 0 && <div className="mt-1"><CooldownPill leftMs={cooldownLeft(r.phone)} onReplied={() => onReplied(r.phone)} /></div>}</td>
                   <td className="px-3 py-2 text-xs text-slate-700 dark:text-slate-200">{templateName(r.templateId)}</td>
                   <td className="px-3 py-2 text-xs whitespace-nowrap text-slate-700 dark:text-slate-200">{when.format(new Date(r.sentAt ?? r.createdAt))}</td>
                   <td className="px-3 py-2">

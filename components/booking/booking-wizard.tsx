@@ -61,7 +61,7 @@ function Stepper({ current, onGo }: { current: Step; onGo: (s: Step) => void }) 
           </li>
         );
       })}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-slate-100"><span className="block h-full bg-[#D12014] transition-[width] duration-300" style={{ width: `${(current / 4) * 100}%` }} /></span>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-slate-100"><span className="block h-full bg-acc transition-[width] duration-300" style={{ width: `${(current / 4) * 100}%` }} /></span>
     </ol>
   );
 }
@@ -87,9 +87,9 @@ function LivePreview({ state }: { state: BookingState }) {
         <div className="pointer-events-none"><AdRender state={state} /></div>
       </div>
       {open && <FullScreenProofEditorModal onClose={() => setOpen(false)} />}
-      <div className="mt-4 flex items-baseline justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 dark:border-[#E83E32]/30 dark:bg-[#E83E32]/10" aria-live="polite">
+      <div className="mt-4 flex items-baseline justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 dark:border-acc-hi-t/30 dark:bg-acc-hi/10" aria-live="polite">
         <span className="text-xs font-semibold text-teal-800 dark:text-[#F5928B]">{isText ? `${quote.metrics.lines} lines` : `${quote.metrics.areaCm2} cm²`} · estimated cost</span>
-        <span className="font-mono text-lg font-black tabular-nums text-teal-700 dark:text-[#E83E32]">{loaded ? <AnimatedNumber value={quote.totals.total} format={(n) => formatINR(n)} /> : <span aria-label="Loading rates" className="inline-block h-6 w-20 animate-pulse rounded bg-emerald-200 align-middle dark:bg-emerald-400/30" />}</span>
+        <span className="font-mono text-lg font-black tabular-nums text-teal-700 dark:text-acc-hi-t">{loaded ? <AnimatedNumber value={quote.totals.total} format={(n) => formatINR(n)} /> : <span aria-label="Loading rates" className="inline-block h-6 w-20 animate-pulse rounded bg-emerald-200 align-middle dark:bg-emerald-400/30" />}</span>
       </div>
     </Card>
   );
@@ -129,13 +129,13 @@ function MobileProofBar({ state, hasProof }: { state: BookingState; hasProof: bo
       <div className="fixed inset-x-0 bottom-0 z-40 dark border-t border-white/10 bg-[#0A0B0D]/95 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-white shadow-[0_-8px_24px_rgba(10,11,13,0.4)] backdrop-blur-md">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
           <motion.p animate={controls} className="min-w-0 truncate text-sm font-semibold text-slate-300 tabular-nums" aria-live="polite">
-            {size} · <span className="text-base font-extrabold text-[#E83E32]"><AnimatedNumber value={quote.totals.total} format={(n) => formatINR(n)} /></span>
+            {size} · <span className="text-base font-extrabold text-acc-hi-t"><AnimatedNumber value={quote.totals.total} format={(n) => formatINR(n)} /></span>
           </motion.p>
 <div className="flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => setSheet("estimate")} aria-haspopup="dialog" className="inline-flex items-center gap-1 rounded-xl border border-white/20 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <ChevronUp className="h-4 w-4" aria-hidden="true" /> Estimate
             </button>
-            {hasProof && (          <button type="button" onClick={() => setSheet("proof")} aria-haspopup="dialog" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#D12014] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#A91400] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            {hasProof && (          <button type="button" onClick={() => setSheet("proof")} aria-haspopup="dialog" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-acc px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-acc-dk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
             <Eye className="h-4 w-4" aria-hidden="true" /> Preview Ad
           </button>)}
           </div>
@@ -191,7 +191,7 @@ function MiniSummary({ state }: { state: BookingState }) {
   return (
     <Card className="dark border-white/10 bg-[#0A0B0D] p-5 text-white shadow-[0_24px_48px_-24px_rgba(10,11,13,0.7)] dark:border-white/10 dark:bg-[#0A0B0D] sm:p-6">
       <div className="mb-3 flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E83E32]/30 bg-[#E83E32]/10 px-2.5 py-1 text-[11px] font-bold tracking-wider text-[#E83E32] uppercase"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E83E32]" aria-hidden="true" />{t("Live estimate")}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-acc-hi-t/30 bg-acc-hi/10 px-2.5 py-1 text-[11px] font-bold tracking-wider text-acc-hi-t uppercase"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-acc-hi" aria-hidden="true" />{t("Live estimate")}</span>
         <span className="text-xs font-medium text-slate-400">{t("Release Order")}</span>
       </div>
       {(() => {
@@ -204,9 +204,9 @@ function MiniSummary({ state }: { state: BookingState }) {
           paperLines.some((l) => l.bwOnly) && { k: "bw", text: t("B/W only"), tone: "gold" },
           state.adType !== "classified-text" && state.display.colorMode === "color" && { k: "clr", text: t("Colour"), tone: "terra" },
         ].filter(Boolean) as { k: string; text: string; tone: string }[];
-        return chips.length ? <ul className="mb-3 flex flex-wrap gap-1.5" aria-label="Active rate options">{chips.map((c) => <li key={c.k} className={cn("rounded-full border px-2 py-0.5 text-[11px] font-bold", c.tone === "ink" ? "border-white/15 bg-white/10 text-white" : c.tone === "gold" ? "border-amber-400/25 bg-amber-400/15 text-amber-300" : "border-[#E83E32]/30 bg-[#E83E32]/10 text-[#E83E32]")}>{c.text}</li>)}</ul> : null;
+        return chips.length ? <ul className="mb-3 flex flex-wrap gap-1.5" aria-label="Active rate options">{chips.map((c) => <li key={c.k} className={cn("rounded-full border px-2 py-0.5 text-[11px] font-bold", c.tone === "ink" ? "border-white/15 bg-white/10 text-white" : c.tone === "gold" ? "border-amber-400/25 bg-amber-400/15 text-amber-300" : "border-acc-hi-t/30 bg-acc-hi/10 text-acc-hi-t")}>{c.text}</li>)}</ul> : null;
       })()}
-      <p className="text-[2.5rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums text-[#E83E32] [text-shadow:0_0_28px_rgba(232,62,50,0.4)]">{loaded ? <AnimatedNumber value={quote.totals.total} format={(n) => formatINR(n)} /> : <span aria-label="Loading rates" className="inline-block h-9 w-28 animate-pulse rounded bg-zinc-200 align-middle dark:bg-white/15" />}</p>
+      <p className="text-[2.5rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums text-acc-hi-t [text-shadow:0_0_28px_rgba(232,62,50,0.4)]">{loaded ? <AnimatedNumber value={quote.totals.total} format={(n) => formatINR(n)} /> : <span aria-label="Loading rates" className="inline-block h-9 w-28 animate-pulse rounded bg-zinc-200 align-middle dark:bg-white/15" />}</p>
       <p className="mt-1.5 text-xs font-medium text-slate-400">{t("incl. {pct}% GST", { pct: Math.round(GST_RATE * 100) })}</p>
       <dl className="mt-5 space-y-2 border-t border-white/10 pt-4 text-sm">
         <div className="flex justify-between"><dt className="text-zinc-500">{t("Type")}</dt><dd className="font-medium">{t(getAdType(state.adType).short)}</dd></div>
@@ -224,7 +224,7 @@ function MiniSummary({ state }: { state: BookingState }) {
         <p>{t("Cut-off: {n} day(s) before, {time}", { n: rule.daysBefore, time: formatClock(rule.time) })}</p>
       </div>
       {state.step < 4 && (
-        <button type="button" onClick={() => (document.querySelector("[data-step-next]") as HTMLButtonElement | null)?.click()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#D12014] px-4 py-3 text-sm font-semibold text-white shadow-[0_0_0_1px_rgba(232,62,50,0.4),0_10px_24px_-10px_rgba(232,62,50,0.6)] transition-all hover:-translate-y-px hover:bg-[#A91400]">
+        <button type="button" onClick={() => (document.querySelector("[data-step-next]") as HTMLButtonElement | null)?.click()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-acc px-4 py-3 text-sm font-semibold text-white shadow-[0_0_0_1px_rgba(232,62,50,0.4),0_10px_24px_-10px_rgba(232,62,50,0.6)] transition-all hover:-translate-y-px hover:bg-acc-dk">
           {t(state.step === 1 ? "Continue to Compose" : state.step === 2 ? "Continue to Schedule" : "Continue to Review")} →
         </button>
       )}

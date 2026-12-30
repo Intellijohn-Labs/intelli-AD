@@ -9,7 +9,7 @@ import { EMPTY_COPY, isExportedCreative, normalizeCopy, PRINT_CATEGORIES, PRINT_
 import { cn } from "@/lib/utils";
 import type { FileMeta } from "@/lib/types";
 
-const inp = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-[#D12014] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
+const inp = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-acc-t dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
 const lab = "mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200";
 
 function loadImg(src: string): Promise<HTMLImageElement | null> {
@@ -178,7 +178,7 @@ export function PrintAdGenerator({ open, onClose, categoryId, initialText, color
               <label className={lab} htmlFor="pad-details">Your details (any language, rough notes are fine)</label>
               <textarea id="pad-details" rows={5} className={inp} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="e.g. Sales executives wanted, 5 vacancies, Degree, ₹18,000, walk-in 12 Dec, Kochi, 98xxxxxx" />
             </div>
-            <button type="button" onClick={() => void generate()} disabled={busy || details.trim().length < 3 || !ok} className="inline-flex items-center gap-1.5 rounded-full bg-[#D12014] px-4 py-2 text-sm font-bold text-white hover:bg-[#A91400] disabled:opacity-50">
+            <button type="button" onClick={() => void generate()} disabled={busy || details.trim().length < 3 || !ok} className="inline-flex items-center gap-1.5 rounded-full bg-acc px-4 py-2 text-sm font-bold text-white hover:bg-acc-dk disabled:opacity-50">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} {busy ? "Formatting…" : hasCopy ? "Regenerate copy" : "Generate print copy"}
             </button>
             {error && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200">{error}</p>}
@@ -197,7 +197,7 @@ export function PrintAdGenerator({ open, onClose, categoryId, initialText, color
           <div className="space-y-3">
             <div role="radiogroup" aria-label="Template" className="grid gap-2 sm:grid-cols-3">
               {PRINT_TEMPLATES.map((t) => (
-                <button key={t.id} type="button" role="radio" aria-checked={template === t.id} onClick={() => setTemplate(t.id)} className={cn("rounded-lg border p-2 text-left text-xs transition-colors", template === t.id ? "border-[#D12014] bg-[#D12014]/10 ring-1 ring-[#D12014]" : "border-slate-300 hover:border-slate-400 dark:border-slate-600")}>
+                <button key={t.id} type="button" role="radio" aria-checked={template === t.id} onClick={() => setTemplate(t.id)} className={cn("rounded-lg border p-2 text-left text-xs transition-colors", template === t.id ? "border-acc-t bg-acc/10 ring-1 ring-acc-t" : "border-slate-300 hover:border-slate-400 dark:border-slate-600")}>
                   <span className="block font-bold text-slate-900 dark:text-white">{t.label}</span>
                   <span className="block text-slate-600 dark:text-slate-300">{t.note}</span>
                 </button>
@@ -232,7 +232,7 @@ export function PrintAdGenerator({ open, onClose, categoryId, initialText, color
           <p className="text-xs text-slate-600 dark:text-slate-300">Exports a 300 dpi PNG and places it in your ad artwork slot and the Live Newspaper Proof.</p>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800">Cancel</button>
-            <button type="button" onClick={() => void use()} disabled={!hasCopy || !ok || exporting} className="inline-flex items-center gap-1.5 rounded-lg bg-[#D12014] px-4 py-2 text-sm font-bold text-white hover:bg-[#A91400] disabled:opacity-50">
+            <button type="button" onClick={() => void use()} disabled={!hasCopy || !ok || exporting} className="inline-flex items-center gap-1.5 rounded-lg bg-acc px-4 py-2 text-sm font-bold text-white hover:bg-acc-dk disabled:opacity-50">
               {exporting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Printer className="h-4 w-4" aria-hidden="true" />} {exporting ? "Rendering 300 dpi…" : "Use This Design"}
             </button>
           </div>

@@ -29,7 +29,7 @@ const ELEMENTS: { kind: ElementKind; label: string; glyph: string; w: number }[]
   { kind: "star", label: "Star", glyph: "★", w: 14 }, { kind: "heart", label: "Heart", glyph: "♥", w: 14 }, { kind: "flower", label: "Flower", glyph: "✿", w: 16 },
 ];
 const btn = "h-8 min-w-8 rounded-md border border-slate-300 px-2 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/10";
-const fieldCls = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-[#D12014] focus:ring-1 focus:ring-[#D12014] dark:border-slate-600 dark:bg-[#0A0B0D] dark:text-slate-100";
+const fieldCls = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-acc-t focus:ring-1 focus:ring-acc-t dark:border-slate-600 dark:bg-[#0A0B0D] dark:text-slate-100";
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const inField = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest("input, textarea, select, [contenteditable]");
 
@@ -39,7 +39,7 @@ function Range({ label, value, min, max, step, unit, onChange }: { label: string
     <div className="flex items-center gap-1.5" role="group" aria-label={label}>
       <span className="w-20 shrink-0 text-[11px] font-semibold text-slate-600 dark:text-slate-300">{label}</span>
       <button type="button" aria-label={`Decrease ${label}`} onClick={() => onChange(clamp(value - step * 2, min, max))} className={btn}><Minus className="h-3.5 w-3.5" aria-hidden="true" /></button>
-      <input type="range" min={min} max={max} step={step} value={value} aria-label={label} onChange={(e) => onChange(Number(e.target.value))} className="h-1.5 min-w-0 flex-1 accent-[#D12014]" />
+      <input type="range" min={min} max={max} step={step} value={value} aria-label={label} onChange={(e) => onChange(Number(e.target.value))} className="h-1.5 min-w-0 flex-1 accent-acc" />
       <button type="button" aria-label={`Increase ${label}`} onClick={() => onChange(clamp(value + step * 2, min, max))} className={btn}><Plus className="h-3.5 w-3.5" aria-hidden="true" /></button>
       <span className="w-12 shrink-0 rounded-md bg-slate-100 px-1 py-0.5 text-center text-[11px] font-bold tabular-nums text-slate-800 dark:bg-white/10 dark:text-slate-100">{Math.round(value)}{unit}</span>
     </div>
@@ -79,7 +79,7 @@ function LayerOverlay({ layers, boxes, selectedId, onSelect, onChange, onDelete 
               e.preventDefault(); const st = e.shiftKey ? 2 : 0.5;
               onChange(l.id, { x: clamp(l.x + (e.key === "ArrowRight" ? st : e.key === "ArrowLeft" ? -st : 0), 0, 100), y: clamp(l.y + (e.key === "ArrowDown" ? st : e.key === "ArrowUp" ? -st : 0), 0, 100) });
             }}
-            className={cn("pointer-events-auto absolute touch-none cursor-move rounded-sm outline-offset-2", on ? "outline-2 outline-solid outline-[#D12014]" : "outline-1 outline-transparent hover:outline-dashed hover:outline-[#D12014]")}
+            className={cn("pointer-events-auto absolute touch-none cursor-move rounded-sm outline-offset-2", on ? "outline-2 outline-solid outline-acc-t" : "outline-1 outline-transparent hover:outline-dashed hover:outline-acc-t")}
             style={{ left: `${(b.x / CARD_W) * 100}%`, top: `${(b.y / 1500) * 100}%`, width: `${(b.w / CARD_W) * 100}%`, height: `${(b.h / 1500) * 100}%` }}
           >
             {on && (
@@ -94,7 +94,7 @@ function LayerOverlay({ layers, boxes, selectedId, onSelect, onChange, onDelete 
                   else onChange(l.id, { w: Math.round(clamp(r0.w0 * ratio, 4, 100) * 10) / 10 });
                 }}
                 onPointerUp={() => { resize.current = null; }} onPointerCancel={() => { resize.current = null; }}
-                className="absolute -right-2 -bottom-2 z-20 h-4 w-4 cursor-nwse-resize touch-none rounded-full border-2 border-white bg-[#D12014] shadow"
+                className="absolute -right-2 -bottom-2 z-20 h-4 w-4 cursor-nwse-resize touch-none rounded-full border-2 border-white bg-acc shadow"
               />
             )}
           </div>
@@ -215,7 +215,7 @@ export function StudioFullscreen(p: {
 
   const layerPanel = (l: CardLayer) => (
     <div className="space-y-3">
-      <p className="text-xs font-bold text-slate-900 dark:text-white"><span className="mr-1.5 rounded-full bg-[#D12014] px-2 py-0.5 text-[10px] font-extrabold text-white uppercase">Editing</span>{l.type === "text" ? "Text box" : l.type === "image" ? "Image" : "Element"}</p>
+      <p className="text-xs font-bold text-slate-900 dark:text-white"><span className="mr-1.5 rounded-full bg-acc px-2 py-0.5 text-[10px] font-extrabold text-white uppercase">Editing</span>{l.type === "text" ? "Text box" : l.type === "image" ? "Image" : "Element"}</p>
       {l.type === "text" && (
         <>
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">Text
@@ -235,11 +235,11 @@ export function StudioFullscreen(p: {
             </label>
             <span className="flex items-center gap-1" role="radiogroup" aria-label="Alignment">
               {(["left", "center", "right"] as const).map((a) => (
-                <button key={a} type="button" role="radio" aria-checked={l.align === a} aria-label={`Align ${a}`} onClick={() => upd(l.id, { align: a })} className={cn(btn, l.align === a && "border-[#D12014] bg-[#D12014]/5 text-[#A91400] dark:text-white")}>{a === "left" ? "⇤" : a === "right" ? "⇥" : "↔"}</button>
+                <button key={a} type="button" role="radio" aria-checked={l.align === a} aria-label={`Align ${a}`} onClick={() => upd(l.id, { align: a })} className={cn(btn, l.align === a && "border-acc-t bg-acc/5 text-acc-dk-t dark:text-white")}>{a === "left" ? "⇤" : a === "right" ? "⇥" : "↔"}</button>
               ))}
             </span>
-            <button type="button" aria-pressed={l.bold} onClick={() => upd(l.id, { bold: !l.bold })} className={cn(btn, l.bold && "border-[#D12014] bg-[#D12014]/5")}>B</button>
-            <button type="button" aria-pressed={l.italic} onClick={() => upd(l.id, { italic: !l.italic })} className={cn(btn, "italic", l.italic && "border-[#D12014] bg-[#D12014]/5")}>I</button>
+            <button type="button" aria-pressed={l.bold} onClick={() => upd(l.id, { bold: !l.bold })} className={cn(btn, l.bold && "border-acc-t bg-acc/5")}>B</button>
+            <button type="button" aria-pressed={l.italic} onClick={() => upd(l.id, { italic: !l.italic })} className={cn(btn, "italic", l.italic && "border-acc-t bg-acc/5")}>I</button>
           </div>
           <Range label="Letter spacing" value={l.ls * 100} min={0} max={30} step={1} unit="" onChange={(v) => upd(l.id, { ls: v / 100 })} />
           <Range label="Line height" value={l.lh * 100} min={90} max={240} step={5} unit="%" onChange={(v) => upd(l.id, { lh: v / 100 })} />
@@ -252,7 +252,7 @@ export function StudioFullscreen(p: {
           <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Frame shape">
             <span className="w-20 text-[11px] font-semibold text-slate-600 dark:text-slate-300">Frame</span>
             {([["circle", "Circle"], ["rounded", "Rounded"], ["rect", "Square"]] as [LayerShape, string][]).map(([v, label]) => (
-              <button key={v} type="button" role="radio" aria-checked={l.shape === v} onClick={() => upd(l.id, { shape: v })} className={cn(btn, "flex-1 text-[11px]", l.shape === v && "border-[#D12014] bg-[#D12014]/5 text-[#A91400] dark:text-white")}>{label}</button>
+              <button key={v} type="button" role="radio" aria-checked={l.shape === v} onClick={() => upd(l.id, { shape: v })} className={cn(btn, "flex-1 text-[11px]", l.shape === v && "border-acc-t bg-acc/5 text-acc-dk-t dark:text-white")}>{label}</button>
             ))}
           </div>
           <Range label="Border" value={l.border} min={0} max={30} step={1} unit="px" onChange={(v) => upd(l.id, { border: v })} />
@@ -260,7 +260,7 @@ export function StudioFullscreen(p: {
             <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">Border colour
               <input type="color" aria-label="Border colour" value={l.borderColor} onChange={(e) => upd(l.id, { borderColor: e.target.value })} className="h-8 w-10 cursor-pointer rounded border border-slate-300 bg-transparent p-0.5 dark:border-slate-600" />
             </label>
-            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300"><input type="checkbox" checked={l.shadow} onChange={(e) => upd(l.id, { shadow: e.target.checked })} className="h-4 w-4 accent-[#D12014]" /> Shadow</label>
+            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300"><input type="checkbox" checked={l.shadow} onChange={(e) => upd(l.id, { shadow: e.target.checked })} className="h-4 w-4 accent-acc" /> Shadow</label>
           </div>
           <Range label="Opacity" value={l.opacity * 100} min={10} max={100} step={5} unit="%" onChange={(v) => upd(l.id, { opacity: v / 100 })} />
         </>
@@ -291,20 +291,20 @@ export function StudioFullscreen(p: {
         <h2 className="min-w-0 flex-1 truncate text-sm font-bold">{tpl.name}</h2>
         <button type="button" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" className={btn}><Undo2 className="h-4 w-4" aria-hidden="true" /></button>
         <button type="button" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" className={btn}><Redo2 className="h-4 w-4" aria-hidden="true" /></button>
-        <button type="button" onClick={p.resetLayout} disabled={!p.layoutCustom} className="px-1 text-xs font-semibold text-slate-600 underline underline-offset-2 hover:text-[#D12014] disabled:cursor-default disabled:opacity-40 disabled:no-underline disabled:hover:text-slate-600 dark:text-slate-300">Reset layout</button>
+        <button type="button" onClick={p.resetLayout} disabled={!p.layoutCustom} className="px-1 text-xs font-semibold text-slate-600 underline underline-offset-2 hover:text-acc-t disabled:cursor-default disabled:opacity-40 disabled:no-underline disabled:hover:text-slate-600 dark:text-slate-300">Reset layout</button>
         <div className="flex items-center gap-0.5 rounded-lg border border-slate-300 p-0.5 dark:border-slate-600" role="group" aria-label="Canvas zoom">
           <button type="button" aria-label="Zoom out" onClick={() => setZoom((z) => clamp(Math.round((z - 0.1) * 10) / 10, 0.5, 2))} disabled={zoom <= 0.5} className="h-7 w-7 rounded-md text-sm font-bold hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-white/10">−</button>
           <button type="button" onClick={() => setZoom(1)} title="Reset zoom" className="h-7 min-w-12 rounded-md px-1 text-[11px] font-bold tabular-nums hover:bg-slate-100 dark:hover:bg-white/10">{Math.round(zoom * 100)}%</button>
           <button type="button" aria-label="Zoom in" onClick={() => setZoom((z) => clamp(Math.round((z + 0.1) * 10) / 10, 0.5, 2))} disabled={zoom >= 2} className="h-7 w-7 rounded-md text-sm font-bold hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-white/10">+</button>
         </div>
-        <button type="button" onClick={onClose} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#D12014] px-4 text-sm font-bold text-white hover:bg-[#A91400]"><Check className="h-4 w-4" aria-hidden="true" /> Done<span className="hidden sm:inline"> · Exit fullscreen</span></button>
+        <button type="button" onClick={onClose} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-acc px-4 text-sm font-bold text-white hover:bg-acc-dk"><Check className="h-4 w-4" aria-hidden="true" /> Done<span className="hidden sm:inline"> · Exit fullscreen</span></button>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Left: tool rail + drawer */}
         <nav aria-label="Tools" className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white p-1.5 lg:w-[72px] lg:flex-col lg:overflow-visible lg:border-r lg:border-b-0 dark:border-slate-700 dark:bg-[#131416]">
           {TOOLS.map((t) => (
-            <button key={t.id} type="button" aria-pressed={tool === t.id} onClick={() => setTool(t.id)} className={cn("flex min-w-16 flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-2 text-[10px] font-bold lg:flex-none", tool === t.id ? "bg-[#D12014]/10 text-[#D12014]" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10")}>
+            <button key={t.id} type="button" aria-pressed={tool === t.id} onClick={() => setTool(t.id)} className={cn("flex min-w-16 flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-2 text-[10px] font-bold lg:flex-none", tool === t.id ? "bg-acc/10 text-acc-t" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10")}>
               <t.icon className="h-5 w-5" aria-hidden="true" />{t.label}
             </button>
           ))}
@@ -312,41 +312,41 @@ export function StudioFullscreen(p: {
         <aside aria-label={`${tool} panel`} className="max-h-44 shrink-0 overflow-y-auto border-b border-slate-200 bg-white p-3 lg:max-h-none lg:w-72 lg:border-r lg:border-b-0 dark:border-slate-700 dark:bg-[#131416]">
           {tool === "text" && (
             <div className="space-y-3">
-              <button type="button" onClick={addText} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#D12014] px-3 py-2 text-sm font-bold text-white hover:bg-[#A91400]"><Plus className="h-4 w-4" aria-hidden="true" /> Add Text Box</button>
+              <button type="button" onClick={addText} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-acc px-3 py-2 text-sm font-bold text-white hover:bg-acc-dk"><Plus className="h-4 w-4" aria-hidden="true" /> Add Text Box</button>
               {layers.some((l) => l.type === "text") && (
                 <div><p className="mb-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase">Custom Text Layers</p>
-                  <ul className="space-y-1">{layers.filter((l) => l.type === "text").map((l) => <li key={l.id} className="flex gap-1"><button type="button" onClick={() => setSel({ kind: "layer", id: l.id })} className={cn("min-w-0 flex-1 truncate rounded-md border px-2.5 py-1.5 text-left text-xs", sel?.kind === "layer" && sel.id === l.id ? "border-[#D12014] bg-[#D12014]/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>{layerName(l)}</button><button type="button" onClick={() => del(l.id)} aria-label={`Delete ${layerName(l)}`} className="rounded-md border border-red-300 px-2 text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button></li>)}</ul></div>
+                  <ul className="space-y-1">{layers.filter((l) => l.type === "text").map((l) => <li key={l.id} className="flex gap-1"><button type="button" onClick={() => setSel({ kind: "layer", id: l.id })} className={cn("min-w-0 flex-1 truncate rounded-md border px-2.5 py-1.5 text-left text-xs", sel?.kind === "layer" && sel.id === l.id ? "border-acc-t bg-acc/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>{layerName(l)}</button><button type="button" onClick={() => del(l.id)} aria-label={`Delete ${layerName(l)}`} className="rounded-md border border-red-300 px-2 text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button></li>)}</ul></div>
               )}
               {obox.length > 0 && (
                 <div><p className="mb-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase">Custom Text Layers</p>
                   <ul className="space-y-1">{obox.map((b, i) => { const on = sel?.kind === "box" && sel.id === b.id; return (
                     <li key={b.id} className="flex gap-1">
-                      <button type="button" onClick={() => setSel({ kind: "box", id: b.id })} aria-label={`Select ${b.text || `text box ${i + 1}`}`} className={cn("min-w-0 flex-1 truncate rounded-md border px-2.5 py-1.5 text-left text-xs", on ? "border-[#D12014] bg-[#D12014]/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>{b.text.slice(0, 28) || `Text box ${i + 1}`}</button>
+                      <button type="button" onClick={() => setSel({ kind: "box", id: b.id })} aria-label={`Select ${b.text || `text box ${i + 1}`}`} className={cn("min-w-0 flex-1 truncate rounded-md border px-2.5 py-1.5 text-left text-xs", on ? "border-acc-t bg-acc/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>{b.text.slice(0, 28) || `Text box ${i + 1}`}</button>
                       <button type="button" onClick={() => delBox(b.id)} aria-label={`Delete ${b.text || `text box ${i + 1}`}`} className="rounded-md border border-red-300 px-2 text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
                     </li>); })}</ul></div>
               )}
               <div><p className="mb-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase">Card text</p>
                 <ul className="space-y-1">{BUILTIN.map((b) => (
-                  <li key={b.id}><button type="button" onClick={() => setSel({ kind: "zone", id: b.id })} className={cn("w-full rounded-md border px-2.5 py-1.5 text-left", sel?.kind === "zone" && sel.id === b.id ? "border-[#D12014] bg-[#D12014]/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>
+                  <li key={b.id}><button type="button" onClick={() => setSel({ kind: "zone", id: b.id })} className={cn("w-full rounded-md border px-2.5 py-1.5 text-left", sel?.kind === "zone" && sel.id === b.id ? "border-acc-t bg-acc/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>
                     <span className="block text-[11px] font-bold">{b.label}</span><span className="block truncate text-xs text-slate-600 dark:text-slate-300">{preview[b.id]}</span></button></li>
                 ))}</ul></div>
             </div>
           )}
           {tool === "images" && (
             <div className="space-y-3">
-              <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#D12014] px-3 py-2 text-sm font-bold text-white hover:bg-[#A91400]"><Upload className="h-4 w-4" aria-hidden="true" /> Upload image</button>
+              <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-acc px-3 py-2 text-sm font-bold text-white hover:bg-acc-dk"><Upload className="h-4 w-4" aria-hidden="true" /> Upload image</button>
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" aria-label="Upload images to place on the card" onChange={(e) => { void addImages(e.target.files); e.target.value = ""; }} />
               <p className="text-[11px] text-slate-600 dark:text-slate-300">Logos, QR codes or extra portraits. PNG keeps its transparent background; pick a circle, rounded or square frame in the inspector.</p>
               {layers.some((l) => l.type === "image") && (
                 <ul className="grid grid-cols-3 gap-1.5">{layers.filter((l) => l.type === "image").map((l) => l.type === "image" && (
-                  <li key={l.id}><button type="button" aria-label="Select image" onClick={() => setSel({ kind: "layer", id: l.id })} className={cn("aspect-square w-full overflow-hidden rounded-md border bg-slate-100 dark:bg-white/5", sel?.kind === "layer" && sel.id === l.id ? "border-[#D12014] ring-1 ring-[#D12014]" : "border-slate-200 dark:border-slate-700")}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={l.src} alt="" className="h-full w-full object-cover" /></button></li>
+                  <li key={l.id}><button type="button" aria-label="Select image" onClick={() => setSel({ kind: "layer", id: l.id })} className={cn("aspect-square w-full overflow-hidden rounded-md border bg-slate-100 dark:bg-white/5", sel?.kind === "layer" && sel.id === l.id ? "border-acc-t ring-1 ring-acc-t" : "border-slate-200 dark:border-slate-700")}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={l.src} alt="" className="h-full w-full object-cover" /></button></li>
                 ))}</ul>
               )}
               <div><p className="mb-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase">Card photo slots</p>
                 <ul className="grid grid-cols-3 gap-1.5">
                   {d.photos.map((ph, i) => (
                     <li key={i} className="relative aspect-square overflow-hidden rounded-md border border-slate-200 dark:border-slate-700">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={ph} alt={`Couple photo ${i + 1}`} className="h-full w-full object-cover" />
-                      <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => removePhoto(i)} className="absolute top-1 right-1 rounded-full bg-black/70 px-1.5 text-[11px] font-bold text-white hover:bg-[#D12014]">✕</button></li>
+                      <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => removePhoto(i)} className="absolute top-1 right-1 rounded-full bg-black/70 px-1.5 text-[11px] font-bold text-white hover:bg-acc">✕</button></li>
                   ))}
                   {d.photos.length < 4 && <li><button type="button" onClick={() => { photoIdx.current = d.photos.length; photoRef.current?.click(); }} className="flex aspect-square w-full items-center justify-center rounded-md border border-dashed border-slate-400 text-[11px] font-bold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-white/5">+ Photo</button></li>}
                 </ul>
@@ -361,13 +361,13 @@ export function StudioFullscreen(p: {
                 <li key={e.kind}><button type="button" onClick={() => addElement(e.kind, e.w)} className="flex w-full flex-col items-center gap-1 rounded-lg border border-slate-200 px-2 py-3 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5"><span className="text-xl text-[#B8860B]" aria-hidden="true">{e.glyph}</span><span className="text-[11px] font-bold">{e.label}</span></button></li>
               ))}</ul>
               {layers.some((l) => l.type === "element") && (
-                <ul className="space-y-1 pt-1">{layers.filter((l) => l.type === "element").map((l) => <li key={l.id}><button type="button" onClick={() => setSel({ kind: "layer", id: l.id })} className={cn("w-full rounded-md border px-2.5 py-1.5 text-left text-xs", sel?.kind === "layer" && sel.id === l.id ? "border-[#D12014] bg-[#D12014]/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>{layerName(l)}</button></li>)}</ul>
+                <ul className="space-y-1 pt-1">{layers.filter((l) => l.type === "element").map((l) => <li key={l.id}><button type="button" onClick={() => setSel({ kind: "layer", id: l.id })} className={cn("w-full rounded-md border px-2.5 py-1.5 text-left text-xs", sel?.kind === "layer" && sel.id === l.id ? "border-acc-t bg-acc/5" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>{layerName(l)}</button></li>)}</ul>
               )}
             </div>
           )}
           {tool === "templates" && (
             <ul className="grid grid-cols-2 gap-2">{p.templates.map((t) => (
-              <li key={t.id}><button type="button" aria-pressed={t.id === tpl.id} onClick={() => p.onPickTemplate(t)} className={cn("w-full rounded-lg border p-1 text-left", t.id === tpl.id ? "border-[#D12014] ring-1 ring-[#D12014]" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>
+              <li key={t.id}><button type="button" aria-pressed={t.id === tpl.id} onClick={() => p.onPickTemplate(t)} className={cn("w-full rounded-lg border p-1 text-left", t.id === tpl.id ? "border-acc-t ring-1 ring-acc-t" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>
                 <div className="aspect-[1080/1500] w-full overflow-hidden rounded bg-slate-100 dark:bg-white/5">{p.thumbs[t.id] ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.thumbs[t.id]} alt="" className="h-full w-full object-cover" /> : null}</div>
                 <p className="mt-1 text-[10px] leading-tight font-bold">{t.name}</p></button></li>
             ))}</ul>
@@ -376,7 +376,7 @@ export function StudioFullscreen(p: {
             <div role="radiogroup" aria-label="Card font" className="space-y-1.5">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">Applies to all card text. Select a text on the card to give just that text its own font.</p>
               {FONT_STYLES.map((f) => (
-                <button key={f.id} type="button" role="radio" aria-checked={(d.fontStyle ?? "default") === f.id} onClick={() => p.fontForAll(f.id)} className={cn("w-full rounded-lg border px-3 py-2 text-left", (d.fontStyle ?? "default") === f.id ? "border-[#D12014] bg-[#D12014]/5 ring-1 ring-[#D12014]" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>
+                <button key={f.id} type="button" role="radio" aria-checked={(d.fontStyle ?? "default") === f.id} onClick={() => p.fontForAll(f.id)} className={cn("w-full rounded-lg border px-3 py-2 text-left", (d.fontStyle ?? "default") === f.id ? "border-acc-t bg-acc/5 ring-1 ring-acc-t" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5")}>
                   <span className="block truncate text-base" style={f.id === "default" ? undefined : { fontFamily: FONT_STACKS[f.id as Exclude<FontStyle, "default">] }}>{f.label}</span>
                   <span className="block truncate text-[11px] text-slate-600 dark:text-slate-300">{f.hint}</span></button>
               ))}

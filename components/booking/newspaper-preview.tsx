@@ -61,7 +61,7 @@ function InlineEditor({ value, onChange, onDone, className }: { value: string; o
       onInput={(e) => { const v = (e.currentTarget.textContent ?? "").replace(/\u00a0/g, " "); last.current = v; onChange(v); }}
       onBlur={onDone}
       onKeyDown={(e) => { if (e.key === "Escape") e.currentTarget.blur(); }}
-      className={cn("min-h-[3em] cursor-text whitespace-pre-wrap outline-2 outline-offset-2 outline-[#D12014]", className)}
+      className={cn("min-h-[3em] cursor-text whitespace-pre-wrap outline-2 outline-offset-2 outline-acc-t", className)}
     />
   );
 }
@@ -104,14 +104,14 @@ export function NewspaperPreview({
   const bs = textStyle.borderStyle === "floral" && !floralAllowed ? "single" : textStyle.borderStyle;
   const ml = /[\u0D00-\u0D7F]/.test(text);
 
-  const tool = "flex h-7 w-7 items-center justify-center rounded text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-[#D12014] dark:text-slate-100 dark:hover:bg-white/15";
+  const tool = "flex h-7 w-7 items-center justify-center rounded text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-acc-t dark:text-slate-100 dark:hover:bg-white/15";
   const on = "bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-white";
 
   return (
     <figure aria-label="Newspaper column preview" className="group/proof relative mx-auto w-fit max-w-full">
       {editor && (
         <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#D12014]/30 bg-[#D12014]/10 px-2.5 py-1 text-[11px] font-semibold text-[#A91400] dark:border-blue-400/30 dark:bg-blue-500/15 dark:text-blue-200">
+          <span className="inline-flex items-center gap-1 rounded-full border border-acc-t/30 bg-acc/10 px-2.5 py-1 text-[11px] font-semibold text-acc-dk-t dark:border-blue-400/30 dark:bg-blue-500/15 dark:text-blue-200">
             <Pencil className="h-3 w-3" aria-hidden="true" /> Click anywhere inside to edit / നേരിട്ട് തിരുത്താം
           </span>
         </div>
@@ -159,7 +159,7 @@ export function NewspaperPreview({
                 >{t("Your ad appears here as you type…")}</p>
               ) : (
                 <div
-                  className={cn(editor && "cursor-text rounded-sm hover:bg-[#D12014]/5 focus-visible:outline-2 focus-visible:outline-[#D12014]")}
+                  className={cn(editor && "cursor-text rounded-sm hover:bg-acc/5 focus-visible:outline-2 focus-visible:outline-acc-t")}
                   {...(editor ? { role: "button", tabIndex: 0, "aria-label": "Edit the ad text in place", onClick: () => setEditing(true), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter") setEditing(true); } } : {})}
                 >
                   {(() => {
@@ -226,7 +226,7 @@ export function DisplayPreview({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={imageUrl} alt="Uploaded artwork" className={cn("h-full w-full object-cover", colorMode === "bw" && "grayscale")} />
           ) : (
-            <p className={cn("px-2 text-center text-xs text-stone-500", colorMode === "color" && "text-[#A91400]")}>
+            <p className={cn("px-2 text-center text-xs text-stone-500", colorMode === "color" && "text-acc-dk-t")}>
               {artworkName ? `${artworkName} (no preview)` : t("Artwork placeholder")}
             </p>
           )}

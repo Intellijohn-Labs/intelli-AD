@@ -3,6 +3,7 @@
 import { AnimatePresence } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import { MalayalamRainLoader } from "@/components/ui/malayalam-rain-loader";
+import { applyAgencyTheme } from "@/lib/agency-theme";
 import { createClient } from "@/lib/supabase/client";
 import { signOutSupabase, userFromSupabase } from "@/lib/supabase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -106,6 +107,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  // Partner colour theme: on <html> while an approved partner is signed in, off for guests and customers. Only changes once the
+  // session has been read, so the saved hint (see AGENCY_THEME_INIT_SCRIPT) keeps the first paint right.
+  useEffect(() => { if (ready) applyAgencyTheme(!!user?.is_agency); }, [ready, user]);
+
   // Client-side guard (backs up proxy.ts, e.g. when the session expires mid-visit).
   useEffect(() => {
     if (ready && !user && !isPublicPath(pathname) && !isOpenPath(pathname)) {
@@ -124,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const wasAdmin = !!user?.is_admin;
     const wasPartner = !!user && (!!user.is_agency || !!user.partner_status);
     clearSession();
+    applyAgencyTheme(false); // guests revert to the red theme immediately
     try { sessionStorage.removeItem("intelliad.booking.v1"); } catch { /* ignore */ } // drop the in-progress draft
     try { await signOutSupabase(); } catch { /* the server call below still wipes the cookies */ }
     try { await fetch("/auth/signout", { method: "POST", credentials: "same-origin", cache: "no-store" }); } catch { /* ignore */ }

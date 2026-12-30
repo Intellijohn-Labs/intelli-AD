@@ -55,7 +55,7 @@ export function InviteView({ id }: { id: string }) {
           {img ? (inv.data.effect && inv.data.effect !== "none" ? <MotionCanvas src={img} effect={inv.data.effect} pal={getTemplate(inv.template_id).pal} warm={warmPetals(getTemplate(inv.template_id).motif)} /> : <img src={img} alt="Your invitation card" draggable={false} className="pointer-events-none h-full w-full object-cover select-none" />) : <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-slate-400" aria-hidden="true" /></div>}
         </div>
         <div className="flex flex-wrap gap-2">
-          {map && <a href={map} target="_blank" rel="noopener noreferrer" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#D12014] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#A91400]"><MapPin className="h-4 w-4" aria-hidden="true" /> Open in Google Maps</a>}
+          {map && <a href={map} target="_blank" rel="noopener noreferrer" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-acc px-4 py-2.5 text-sm font-bold text-white hover:bg-acc-dk"><MapPin className="h-4 w-4" aria-hidden="true" /> Open in Google Maps</a>}
 
         </div>
         {inv.data.videoUrl && <video src={inv.data.videoUrl} controls controlsList="nodownload noplaybackrate" disablePictureInPicture onContextMenu={(e) => e.preventDefault()} playsInline className="w-full rounded-xl bg-black" aria-label="Invitation video" />}

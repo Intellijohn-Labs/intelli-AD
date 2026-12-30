@@ -13,7 +13,7 @@ export function ColorControls({ layer, label, color, onColor, pill, pillColor, o
   layer: string; label: string; color: string | null; onColor: (hex: string | null) => void;
   pill: PillStyle; pillColor: string; onPill: (p: PillStyle) => void; onPillColor: (hex: string) => void; allowDefaultColor?: boolean;
 }) {
-  const chip = (on: boolean) => cn("rounded-full border px-2.5 py-1 text-xs font-bold", on ? "border-[#D12014] bg-[#D12014] text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5");
+  const chip = (on: boolean) => cn("rounded-full border px-2.5 py-1 text-xs font-bold", on ? "border-acc-t bg-acc text-white" : "border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-white/5");
   return (
     <div className="space-y-2" data-anim-colors={layer}>
       <p className="text-xs font-bold text-slate-700 dark:text-slate-200">Colours</p>
@@ -25,7 +25,7 @@ export function ColorControls({ layer, label, color, onColor, pill, pillColor, o
       <div role="group" aria-label={`${label} colour swatches`} className="flex flex-wrap gap-1.5">
         {FESTIVE_SWATCHES.map((s) => (
           <button key={s.hex} type="button" title={`${s.name} ${s.hex}`} aria-label={`${s.name} ${s.hex}`} aria-pressed={color?.toUpperCase() === s.hex} onClick={() => onColor(s.hex)}
-            className={cn("h-7 w-7 rounded-full border-2", color?.toUpperCase() === s.hex ? "border-[#D12014] ring-2 ring-[#D12014]/40" : "border-slate-300 dark:border-slate-500")} style={{ background: s.hex }} />
+            className={cn("h-7 w-7 rounded-full border-2", color?.toUpperCase() === s.hex ? "border-acc-t ring-2 ring-acc-t/40" : "border-slate-300 dark:border-slate-500")} style={{ background: s.hex }} />
         ))}
       </div>
       <div role="radiogroup" aria-label={`${label} background pill`} className="flex flex-wrap items-center gap-1.5">
