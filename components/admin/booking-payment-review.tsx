@@ -3,6 +3,7 @@
 import { Check, FileText, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { syncProofCount } from "@/lib/pending-proofs-event";
 import { MP_LABEL, type ManualPayment } from "@/lib/manual-payment";
 
 export interface ReviewBooking { ref: string; adText: string | null; artworkUrl: string | null; publication: string; adType: string; category: string; customer: string; payment: ManualPayment }
@@ -26,7 +27,7 @@ export function BookingPaymentReview({ b }: { b: ReviewBooking }) {
 			const r = await fetch(`/api/admin/bookings/${b.ref}/payment`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, note: note.trim() || undefined }) });
 			const j = await r.json().catch(() => ({}));
 			if (!r.ok) { setErr(j.error ?? "Couldn't update the payment."); return; }
-			setOpen(false); router.refresh();
+			setOpen(false); router.refresh(); void syncProofCount();
 		} catch { setErr("Network error. Try again."); }
 		finally { setBusy(false); }
 	}

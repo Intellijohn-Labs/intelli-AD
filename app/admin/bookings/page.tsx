@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ProofCountSync } from "@/components/admin/proof-count-sync";
 import { BookingPaymentReview } from "@/components/admin/booking-payment-review";
 import type { ManualPayment } from "@/lib/manual-payment";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,6 +19,7 @@ export default async function BookingsPage() {
   const rows = (data ?? []) as Row[];
   return (
     <div>
+      <ProofCountSync />
       <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Bookings</h1>
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">The 100 most recent bookings.</p>
       {error && <p role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">Couldn&apos;t load bookings: {error.message}</p>}

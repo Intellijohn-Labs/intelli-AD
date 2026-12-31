@@ -1,22 +1,32 @@
 "use client";
 
-import { ArrowLeft, Loader2, LogOut, Newspaper, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Loader2, LogOut, Newspaper, Receipt, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PROOF_COUNT_EVENT } from "@/lib/pending-proofs-event";
 import { NP_COUNT_EVENT } from "@/lib/newspaper-requests";
 import { useAuth } from "@/lib/auth";
 import { AdminThemeToggle } from "./admin-theme";
 
 
 /** The admin portal's own header: logo, admin badge, a back-to-modules button inside any section, signed-in email and Sign Out. The modules themselves are cards on /admin. */
-export function AdminHeader({ email, pendingRequests = 0 }: { email: string; pendingRequests?: number }) {
+export function AdminHeader({ email, pendingRequests = 0, pendingProofs = 0 }: { email: string; pendingRequests?: number; pendingProofs?: number }) {
   const path = usePathname();
   const { signOut } = useAuth();
   const [busy, setBusy] = useState(false);
   // Live pending count: starts from the server value, follows the review page's updates and re-checks every minute.
   const [pending, setPending] = useState(pendingRequests);
+  // Same for payment proofs waiting on the Bookings page.
+  const [proofs, setProofs] = useState(pendingProofs);
+  useEffect(() => {
+    const onProofs = (e: Event) => setProofs(Number((e as CustomEvent).detail) || 0);
+    window.addEventListener(PROOF_COUNT_EVENT, onProofs);
+    const pollProofs = async () => { if (document.hidden) return; try { const r = await fetch("/api/admin/bookings/pending-proofs", { cache: "no-store" }); if (r.ok) setProofs((await r.json()).count ?? 0); } catch { /* keep the last count */ } };
+    const t2 = setInterval(() => void pollProofs(), 60_000);
+    return () => { window.removeEventListener(PROOF_COUNT_EVENT, onProofs); clearInterval(t2); };
+  }, []);
   useEffect(() => {
     const onCount = (e: Event) => setPending(Number((e as CustomEvent).detail) || 0);
     window.addEventListener(NP_COUNT_EVENT, onCount);
@@ -35,6 +45,10 @@ export function AdminHeader({ email, pendingRequests = 0 }: { email: string; pen
         <Link href="/admin/newspaper-requests" aria-current={path.startsWith("/admin/newspaper-requests") ? "page" : undefined} className={`touch-comfort inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors hover:bg-white/10 ${path.startsWith("/admin/newspaper-requests") ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-slate-100"}`}>
           <Newspaper className="h-3.5 w-3.5" aria-hidden="true" /> Newspaper Requests
           {pending > 0 && <span aria-label={`${pending} pending`} className="rounded-full bg-[#D12014] px-1.5 text-[11px] leading-5 text-white">{pending > 99 ? "99+" : pending}</span>}
+        </Link>
+        <Link href="/admin/bookings" aria-current={path.startsWith("/admin/bookings") ? "page" : undefined} className={`touch-comfort inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors hover:bg-white/10 ${path.startsWith("/admin/bookings") ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-slate-100"}`}>
+          <Receipt className="h-3.5 w-3.5" aria-hidden="true" /> Payment Proofs
+          {proofs > 0 && <span aria-label={`${proofs} pending payment proofs`} className="rounded-full bg-[#D12014] px-1.5 text-[11px] leading-5 text-white">{proofs > 99 ? "99+" : proofs}</span>}
         </Link>
         <div className="ml-auto flex items-center gap-3">
           <AdminThemeToggle />
