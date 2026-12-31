@@ -12,7 +12,7 @@ import { syncProofCount } from "@/lib/pending-proofs-event";
 import { MP_LABEL, type ManualPayment } from "@/lib/manual-payment";
 
 export interface ReviewBooking {
-	adPdfUrl?: string | null; ref: string; adText: string | null; artworkUrl: string | null; publication: string; edition: string; adType: string; category: string; customer: string;
+	adPdfUrl?: string | null; /** The price-free copy for the newspaper (made by the admin). */ newspaperPdfUrl?: string | null; ref: string; adText: string | null; artworkUrl: string | null; publication: string; edition: string; adType: string; category: string; customer: string;
 	roNumber: string | null; releaseDates: string[]; status: string;
 	/** Manual UPI / bank-transfer proof, when there is one (wallet bookings have none). */
 	payment?: ManualPayment;
@@ -56,16 +56,17 @@ function whatsappHref(b: ReviewBooking, number: string): string {
 }
 
 /** Release Order content rebuilt from the stored booking (older bookings never had a PDF made at checkout). */
-function pdfDataFor(b: ReviewBooking): AdPdfData {
+function pdfDataFor(b: ReviewBooking, withPayment = true): AdPdfData {
 	const paid = b.status === "confirmed";
 	return {
-		title: "Release Order", subtitle: `${b.ref}${b.roNumber ? `  ·  ${b.roNumber}` : ""}`, badge: paid ? "PAID" : "PAYMENT PENDING",
+		title: "Release Order", subtitle: `${b.ref}${b.roNumber ? `  ·  ${b.roNumber}` : ""}`, badge: withPayment ? (paid ? "PAID" : "PAYMENT PENDING") : undefined,
 		sections: [
 			{ heading: "Booking", rows: [["Booking ID", b.ref], ...(b.roNumber ? [["RO number", b.roNumber] as [string, string]] : []), ["Publication / edition", `${b.publication}${b.edition ? ` · ${b.edition}` : ""}`], ["Category", `${b.adType} · ${b.category}`], ["Release date(s)", b.releaseDates.map(fmt).join(", ") || "—"], ["Booked on", new Date(b.createdAt).toLocaleString("en-IN")]] },
-			{ heading: "Customer / Partner", rows: [["Name", b.contact.name], ["Mobile", b.contact.mobile], ["Email", b.contact.email], ["Address", b.contact.address]] },
+			...(withPayment ? [{ heading: "Customer / Partner", rows: [["Name", b.contact.name], ["Mobile", b.contact.mobile], ["Email", b.contact.email], ["Address", b.contact.address]] as [string, string][] }] : []),
 			{ heading: "Ad / news content", text: b.adText ?? (b.artworkUrl ? `Artwork ad: ${b.artworkUrl}` : "") },
-			{ heading: "Payment", rows: [...(b.netPayable != null ? [["Net payable", formatINR(b.netPayable, { decimals: true })] as [string, string]] : []), ["Payment method", b.paymentMethod], ...(b.payment ? [["UTR / transaction ID", b.payment.utr] as [string, string]] : []), ["Payment status", paid ? "Verified" : "Pending"]] },
+			...(!withPayment ? [] : [{ heading: "Payment", rows: [...(b.netPayable != null ? [["Net payable", formatINR(b.netPayable, { decimals: true })] as [string, string]] : []), ["Payment method", b.paymentMethod], ...(b.payment ? [["UTR / transaction ID", b.payment.utr] as [string, string]] : []), ["Payment status", paid ? "Verified" : "Pending"]] as [string, string][] }]),
 		],
+		...(withPayment ? {} : { footer: "Newspaper copy · AI admanager" }),
 	};
 }
 
@@ -77,8 +78,10 @@ export function BookingPaymentReview({ b }: { b: ReviewBooking }) {
 	const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [note, setNote] = useState("");
 	const [ref2, setRef2] = useState(b.dispatch?.reference ?? ""), [dnote, setDnote] = useState(b.dispatch?.note ?? ""), [copied, setCopied] = useState(false);
 	const [showProof, setShowProof] = useState(false), [wa, setWa] = useState(""), [pdfBusy, setPdfBusy] = useState(false), [pdfUrl, setPdfUrl] = useState(b.adPdfUrl ?? null);
+	const [newsUrl, setNewsUrl] = useState(b.newspaperPdfUrl ?? null), [newsBusy, setNewsBusy] = useState(false), [newsTried, setNewsTried] = useState(false);
 	useEffect(() => { try { setWa(localStorage.getItem("intelliad.admin.newspaperWa") ?? ""); } catch { /* storage blocked */ } }, []);
-	const router = useRouter(), p = b.payment, bb: ReviewBooking = { ...b, adPdfUrl: pdfUrl }, confirmed = b.status === "confirmed", final = p?.status === "verified" || confirmed, sent = !!b.dispatch;
+	const router = useRouter(), p = b.payment, bb: ReviewBooking = { ...b, adPdfUrl: newsUrl }, // messages link ONLY the price-free copy
+		 confirmed = b.status === "confirmed", final = p?.status === "verified" || confirmed, sent = !!b.dispatch;
 
 	async function call(url: string, body: unknown, fallback: string): Promise<boolean> {
 		setBusy(true); setErr("");
@@ -110,6 +113,22 @@ export function BookingPaymentReview({ b }: { b: ReviewBooking }) {
 		} catch { setErr("Couldn't generate the PDF. Try again."); }
 		finally { setPdfBusy(false); }
 	}
+	/** The price-free PDF for the newspaper: booking details and ad content only (no customer details, prices or payment). Built here, stored and linked as customer_details.newspaperPdf. */
+	async function makeNewsPdf(download: boolean) {
+		setNewsBusy(true); if (download) setErr("");
+		try {
+			const blob = await buildAdPdf(pdfDataFor(b, false));
+			if (download) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Release-Order-${b.ref}-newspaper.pdf`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+			const path = await uploadAdPdfBlob({ kind: "booking", ref: b.ref }, blob);
+			if (path) {
+				const l = await fetch("/api/ad-pdf/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingRef: b.ref, path, variant: "newspaper" }) });
+				if (l.ok) { setNewsUrl(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${TEMPLATE_BUCKET}/${path}`); router.refresh(); }
+			}
+		} catch { if (download) setErr("Couldn't generate the newspaper PDF. Try again."); }
+		finally { setNewsBusy(false); }
+	}
+	// Opening a confirmed booking prepares the price-free copy once, so the email / WhatsApp message can link it.
+	useEffect(() => { if (open && confirmed && !newsUrl && !newsTried) { setNewsTried(true); void makeNewsPdf(false); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 	function saveWa(v: string) { setWa(v); try { localStorage.setItem("intelliad.admin.newspaperWa", v); } catch { /* storage blocked */ } }
 	async function copy() { try { await navigator.clipboard.writeText(adDetails(bb)); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setErr("Couldn't copy. Select the ad text and copy it manually."); } }
 
@@ -164,8 +183,11 @@ export function BookingPaymentReview({ b }: { b: ReviewBooking }) {
 						<div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
 							<div className="flex flex-wrap items-center gap-2">
 								{pdfUrl
-									? <a href={pdfUrl} target="_blank" rel="noreferrer" className={`${btn} min-h-11 border-transparent bg-[#0A2472] px-5 text-white shadow-sm hover:bg-[#071B57]`}><FileText className="h-4 w-4" /> View / Download Ad PDF</a>
+									? <a href={pdfUrl} target="_blank" rel="noreferrer" className={`${btn} min-h-11 border-transparent bg-[#0A2472] px-5 text-white shadow-sm hover:bg-[#071B57]`}><FileText className="h-4 w-4" /> View / Download Ad PDF{confirmed ? " (admin copy, with payment)" : ""}</a>
 									: <button type="button" disabled={pdfBusy} onClick={() => void makePdf()} className={`${btn} min-h-11 border-transparent bg-[#0A2472] px-5 text-white shadow-sm hover:bg-[#071B57]`}>{pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} {pdfBusy ? "Generating PDF…" : "Download Ad PDF"}</button>}
+								{confirmed && (newsUrl
+									? <a href={newsUrl} target="_blank" rel="noreferrer" className={`${btn} min-h-11 border-[#0A2472] text-[#0A2472] hover:bg-[#0A2472]/5 dark:border-sky-300 dark:text-sky-300`}><FileText className="h-4 w-4" /> Newspaper PDF (no prices)</a>
+									: <button type="button" disabled={newsBusy} onClick={() => void makeNewsPdf(true)} className={`${btn} min-h-11 border-[#0A2472] text-[#0A2472] hover:bg-[#0A2472]/5 dark:border-sky-300 dark:text-sky-300`}>{newsBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} {newsBusy ? "Preparing…" : "Newspaper PDF (no prices)"}</button>)}
 								{confirmed && <>
 									<a href={mailtoHref(bb)} className={`${btn} min-h-11 border-slate-300 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800`}><Mail className="h-4 w-4" /> Send via Email</a>
 									<a href={whatsappHref(bb, wa)} target="_blank" rel="noreferrer" className={`${btn} min-h-11 border-emerald-600 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-500/10`}><MessageCircle className="h-4 w-4" /> Send via WhatsApp</a>
@@ -178,7 +200,7 @@ export function BookingPaymentReview({ b }: { b: ReviewBooking }) {
 									<input id="bd-wa" inputMode="tel" value={wa} onChange={(e) => saveWa(e.target.value)} placeholder="98xxxxxxxx, or leave blank to pick a contact" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm dark:border-slate-600 dark:bg-slate-800" />
 								</div>
 							)}
-							{confirmed && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Email and WhatsApp links can&apos;t attach files: the PDF link is in the message, or download the PDF above and attach it. Messages and copied details never include prices or payment information.</p>}
+							{confirmed && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Email and WhatsApp links can&apos;t attach files: the message links the price-free Newspaper PDF (no prices, payment or customer details), or download it above and attach it. Only the admin copy contains payment information, so don&apos;t send that one.</p>}
 							{!b.adPdfUrl && !pdfUrl && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">This booking was made before PDFs were generated. Download Ad PDF builds one now and saves it for next time.</p>}
 						</div>
 						{confirmed && (
