@@ -2,6 +2,9 @@
 
 import { motion } from "framer-motion";
 import Image from "next/image";
+import { useEffect, useState } from "react";
+import { useBooking } from "@/lib/booking-store";
+import { setResubmitRef } from "@/lib/resubmit-proof";
 import { ArrowLeft, CheckCircle2, Circle, Clock, Download, Loader2, Printer, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,6 +24,31 @@ const PAID_DONE = 3, PENDING_DONE = 1; // stages completed: paid bookings are pa
 
 export function Confirmation({ receipt, onNew, onEdit }: { receipt: ReceiptData; onNew: () => void; onEdit?: () => void }) {
   const { t, tl } = useI18n();
+  const { update } = useBooking();
+  // While the admin is still checking a UPI / bank-transfer proof, ask the server every 7 s (only while this tab is visible) and flip the screen the moment the admin decides.
+  const [rejected, setRejected] = useState<{ note: string | null } | null>(null);
+  const waiting = !!receipt.manualProof && !receipt.paid;
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    const check = async () => {
+      if (document.hidden) return;
+      try {
+        const r = await fetch(`/api/bookings/status?ref=${encodeURIComponent(receipt.bookingId)}`, { cache: "no-store" });
+        if (!live || !r.ok) return;
+        const j = (await r.json()) as { status: string; paymentStatus: string; note: string | null };
+        if (j.status === "confirmed" || j.paymentStatus === "verified") update({ receipt: { ...receipt, paid: true, manualProof: false } });
+        else if (j.paymentStatus === "rejected") setRejected({ note: j.note });
+        else setRejected(null);
+      } catch { /* try again on the next tick */ }
+    };
+    void check();
+    const timer = setInterval(() => void check(), 7000);
+    const onVisible = () => { if (!document.hidden) void check(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { live = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [waiting, receipt, update]);
+  const resubmit = () => { setResubmitRef(receipt.bookingId); update({ receipt: null, step: 4, returnToCheckout: false }); };
   const tot = receipt.quote.totals, paid = receipt.paid ?? receipt.paymentMethod === "wallet", DONE = paid ? PAID_DONE : PENDING_DONE;
   const download = () => {
     const blob = new Blob([receiptToHtml(receipt)], { type: "text/html" });
@@ -36,9 +64,9 @@ export function Confirmation({ receipt, onNew, onEdit }: { receipt: ReceiptData;
     <div className="space-y-6">
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="text-center">
         {paid ? <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-600" aria-hidden="true" /> : <Clock className="mx-auto h-14 w-14 text-amber-600" aria-hidden="true" />}
-        <h2 className="mt-3 text-3xl font-bold text-navy-900 dark:text-zinc-50">{paid ? t("Booking confirmed") : receipt.manualProof ? "Booking received: payment verification pending" : "Booking received: payment pending"}</h2>
+        <h2 className="mt-3 text-3xl font-bold text-navy-900 dark:text-zinc-50">{paid ? t("Booking confirmed") : rejected ? "Payment could not be verified" : receipt.manualProof ? "Booking received: payment verification pending" : "Booking received: payment pending"}</h2>
         <p className="mt-1 text-zinc-600 dark:text-slate-200">
-          {paid ? "Payment received from your wallet. Download your Release Order below." : (receipt.manualProof ? "We've received your payment proof. Our team will verify the payment and confirm your booking shortly." : "Your booking is saved but is not confirmed until it is paid. Open Track Booking and pay from your wallet to confirm it.")} Keep your Booking ID and track it any time from Track Booking in the top bar, using the mobile number or email you entered.
+          {paid ? (receipt.paymentMethod === "wallet" ? "Payment received from your wallet. Download your Release Order below." : "Your payment has been verified and the booking is confirmed. Download your Release Order below.") : rejected ? `Our team couldn't verify your payment${rejected.note ? `: ${rejected.note}` : "."} Please resubmit your UTR and screenshot.` : (receipt.manualProof ? "We've received your payment proof. Our team will verify the payment and confirm your booking shortly." : "Your booking is saved but is not confirmed until it is paid. Open Track Booking and pay from your wallet to confirm it.")} Keep your Booking ID and track it any time from Track Booking in the top bar, using the mobile number or email you entered.
         </p>
       </motion.div>
 
@@ -73,7 +101,7 @@ export function Confirmation({ receipt, onNew, onEdit }: { receipt: ReceiptData;
                 <div className="flex items-center gap-2.5"><Image src="/logo.png" alt="AI admanager" width={44} height={44} className="h-11 w-11 rounded-lg" /></div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">{t("Release Order")}</p>
               </div>
-              <span className={cn("rotate-[-4deg] rounded border-2 px-2 py-0.5 text-xs font-black", paid ? "border-zinc-900 text-zinc-900" : "border-amber-600 text-amber-700")}>{paid ? t("PAID") : (receipt.manualProof ? "VERIFYING" : "PAYMENT PENDING")}</span>
+              <span className={cn("rotate-[-4deg] rounded border-2 px-2 py-0.5 text-xs font-black", paid ? "border-zinc-900 text-zinc-900" : "border-amber-600 text-amber-700")}>{paid ? t("PAID") : (rejected ? "REJECTED" : receipt.manualProof ? "VERIFYING" : "PAYMENT PENDING")}</span>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
               {[
@@ -118,6 +146,11 @@ export function Confirmation({ receipt, onNew, onEdit }: { receipt: ReceiptData;
             <Button variant="secondary" onClick={() => window.print()}>
               <Printer className="h-4 w-4" aria-hidden="true" /> {t("Print / Save PDF")}
             </Button>
+            {rejected && (
+              <Button onClick={resubmit}>
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Resubmit payment proof
+              </Button>
+            )}
             {!paid && !receipt.manualProof && onEdit && (
               <Button variant="secondary" onClick={onEdit}>
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to review

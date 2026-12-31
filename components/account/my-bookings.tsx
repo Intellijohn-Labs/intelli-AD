@@ -10,8 +10,8 @@ import { notifyWalletChanged } from "@/lib/wallet-shared";
 interface Row { booking_ref: string; created_at: string; ad_type: string; category: string; publication: string; release_date: string | null; status: string; gross_amount: number | string | null; agency_offer_percent: number | string | null; agency_discount_amount: number | string | null; final_payable_amount: number | string | null }
 const num = (v: number | string | null) => (v == null ? null : Number(v));
 
-const statusLabel = (st: string) => (st === "confirmed" ? "Confirmed" : "Payment Pending");
-interface Found { bookingRef: string; createdAt: string; adType: string; category: string | null; publication: string; releaseDate: string | null; insertionDates: string[]; status: string; total: number; net: number | null; paidWith: string | null }
+const statusLabel = (st: string, check?: string | null) => (st === "confirmed" ? "Confirmed" : check === "pending_verification" ? "Verification Pending" : check === "rejected" ? "Payment Rejected" : "Payment Pending");
+interface Found { bookingRef: string; createdAt: string; adType: string; category: string | null; publication: string; releaseDate: string | null; insertionDates: string[]; status: string; total: number; net: number | null; paidWith: string | null; paymentCheck?: string | null; paymentNote?: string | null }
 
 /** Look up one booking by Booking ID + the mobile number or email used at checkout (any signed-in customer). */
 function Lookup() {
@@ -47,13 +47,13 @@ function Lookup() {
       {err && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm font-medium text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200">{err}</p>}
       {found && (
         <div className="mt-4 rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-700" data-track-result>
-          <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-mono text-xs font-bold">{found.bookingRef}</p><span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${found.status === "confirmed" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{statusLabel(found.status)}</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-mono text-xs font-bold">{found.bookingRef}</p><span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${found.status === "confirmed" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{statusLabel(found.status, found.paymentCheck)}</span></div>
           <p className="mt-1 font-semibold">{found.publication}</p>
           <p className="text-xs text-zinc-600 dark:text-zinc-300">{found.adType}{found.category ? ` · ${found.category}` : ""}</p>
           <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">Release: {(found.insertionDates.length ? found.insertionDates : found.releaseDate ? [found.releaseDate] : []).map((d) => new Date(d).toLocaleDateString("en-IN")).join(", ") || "-"} · Booked {new Date(found.createdAt).toLocaleDateString("en-IN")}</p>
           <p className="mt-2 font-bold">{found.status === "confirmed" ? "Paid" : "Amount due"}: {formatINR(found.net ?? found.total, { decimals: true })}{found.paidWith === "wallet" ? " (wallet)" : ""}</p>
           {found.status !== "confirmed" && (
-            <div className="mt-3 rounded-lg bg-amber-50 p-3 dark:bg-amber-500/10"><p className="text-xs text-amber-900 dark:text-amber-200">This booking is not confirmed until it is paid.</p>
+            <div className="mt-3 rounded-lg bg-amber-50 p-3 dark:bg-amber-500/10"><p className="text-xs text-amber-900 dark:text-amber-200">{found.paymentCheck === "pending_verification" ? "We've received your payment proof and are verifying it. This page updates when you track again." : found.paymentCheck === "rejected" ? `Your payment proof was rejected${found.paymentNote ? `: ${found.paymentNote}` : "."} Book again or pay from your wallet.` : "This booking is not confirmed until it is paid."}</p>
               <button type="button" onClick={pay} disabled={paying} className="mt-2 inline-flex items-center gap-2 rounded-lg bg-navy-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{paying && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />} Pay {formatINR(found.net ?? found.total, { decimals: true })} from wallet</button></div>
           )}
         </div>

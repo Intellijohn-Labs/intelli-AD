@@ -25,9 +25,10 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ ref: string }
 	const next: ManualPayment = verify
 		? { ...mp, status: "verified", verifiedAt: new Date().toISOString(), note: parsed.data.note || undefined }
 		: { ...mp, status: "rejected", note: parsed.data.note };
-	const { error } = await g.admin.from("bookings")
+	const { data: updated, error } = await g.admin.from("bookings")
 		.update({ ...(verify ? { status: "confirmed" } : {}), customer_details: { ...details, manualPayment: next, ...(verify ? { paidWith: "manual", paymentRef: mp.utr } : {}) } })
-		.eq("booking_ref", ref).eq("status", "pending_payment");
+		.eq("booking_ref", ref).eq("status", "pending_payment").select("booking_ref");
+	if (!error && !updated?.length) return NextResponse.json({ error: "The booking changed while you were reviewing it. Refresh and try again." }, { status: 409, headers: NO_STORE });
 	if (error) { console.error("[admin/bookings payment]", error.message); return NextResponse.json({ error: "Couldn't update the booking." }, { status: 502, headers: NO_STORE }); }
 	return NextResponse.json({ ok: true, status: next.status }, { headers: NO_STORE });
 }

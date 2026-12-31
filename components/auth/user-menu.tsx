@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import { useI18n } from "@/context/language-context";
 import { useAuth } from "@/lib/auth";
 import { useWallet } from "@/components/wallet/use-wallet";
+import { OrdersMenu } from "@/components/auth/orders-menu";
 import { WalletPill } from "@/components/wallet/wallet-pill";
 import { formatPaise } from "@/lib/wallet-shared";
 
@@ -40,6 +41,7 @@ export function AuthControl({ className }: { className?: string }) {
   return (
     <div className={`flex items-center gap-2 ${className ?? ""}`}>
     <WalletPill />
+    <OrdersMenu />
     <div ref={wrap} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={user.name} onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 dark:border-[#35363B] dark:text-[#FFFFFF] dark:hover:border-[#FFFFFF] dark:hover:text-white">

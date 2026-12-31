@@ -8,6 +8,7 @@ import { formatPaise, notifyWalletChanged } from "@/lib/wallet-shared";
 import { applyOffer, type AgencyOffer } from "@/lib/agency-shared";
 import { useSwr } from "@/lib/swr-lite";
 import { useRef, useState } from "react";
+import { takeResubmitRef } from "@/lib/resubmit-proof";
 import { emptyProof, ManualPaymentPanel, proofError, type ProofValue } from "./manual-payment-panel";
 import { useForm, type Resolver } from "react-hook-form";
 import { getAdType, getCategory } from "@/data/categories";
@@ -58,7 +59,7 @@ export function Step4Checkout() {
   const [saveError, setSaveError] = useState<string | null>(null);
   // UPI / bank transfer: the customer pays the company QR / account and uploads the UTR + screenshot, which the admin then verifies.
   const [proof, setProof] = useState<ProofValue>(emptyProof), [showProofErrors, setShowProofErrors] = useState(false);
-  const savedBooking = useRef<string | null>(null); // a booking saved earlier whose proof submission failed: retry attaches to it instead of creating a second booking
+  const savedBooking = useRef<string | null>(takeResubmitRef()); // a booking saved earlier whose proof submission failed: retry attaches to it instead of creating a second booking
   const toast = useToast();
   const { register, handleSubmit, watch, formState: { errors } } = useForm<CheckoutValues>({
     resolver: zodResolver(checkoutSchema) as unknown as Resolver<CheckoutValues>,
@@ -143,7 +144,7 @@ export function Step4Checkout() {
       // Release Order / Ad Content PDF for the admin panel. Best effort and time-boxed: it never blocks or undoes the booking.
       if (!res.skipped) {
         const status = finalReceipt.paid ? "Paid (wallet)" : finalReceipt.manualProof ? "Verification pending" : "Payment pending";
-        await Promise.race([submitAdPdf({ kind: "booking", ref: res.ref ?? ref }, receiptPdfData(finalReceipt, { utr: finalReceipt.manualProof ? proof.utr.trim() : undefined, status })), new Promise<boolean>((r) => window.setTimeout(() => r(false), 15_000))]);
+        await Promise.race([submitAdPdf({ kind: "booking", ref: res.ref ?? ref, roNumber: finalReceipt.roNumber }, receiptPdfData(finalReceipt, { utr: finalReceipt.manualProof ? proof.utr.trim() : undefined, status })), new Promise<boolean>((r) => window.setTimeout(() => r(false), 15_000))]);
       }
       update({ receipt: finalReceipt });
     } catch (e) {
