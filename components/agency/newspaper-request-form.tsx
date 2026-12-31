@@ -18,10 +18,10 @@ const lbl = "mb-1.5 block text-sm font-semibold text-zinc-800 dark:text-white";
 const errCls = "mt-1 text-xs font-semibold text-red-700 dark:text-red-300";
 const today = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
-interface Uploaded { path: string; name: string; type: string; preview: string | null }
+export interface Uploaded { path: string; name: string; type: string; preview: string | null }
 
 /** Uploads a file to Storage through a one-time signed URL from the server. */
-async function uploadFile(file: File, endpoint: string, purpose: string): Promise<string> {
+export async function uploadFile(file: File, endpoint: string, purpose: string): Promise<string> {
   const r = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentType: file.type, size: file.size, purpose }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? "Couldn't prepare the upload.");
@@ -32,7 +32,7 @@ async function uploadFile(file: File, endpoint: string, purpose: string): Promis
   return j.path as string;
 }
 
-function CopyRow({ label, value }: { label: string; value: string }) {
+export function CopyRow({ label, value }: { label: string; value: string }) {
   const [done, setDone] = useState(false);
   if (!value) return null;
   return (
@@ -43,7 +43,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function FilePicker({ id, accept, label, hint, value, busy, error, onFile, onRemove }: { id: string; accept: string; label: string; hint: string; value: Uploaded | null; busy: boolean; error?: string; onFile: (f: File) => void; onRemove: () => void }) {
+export function FilePicker({ id, accept, label, hint, value, busy, error, onFile, onRemove }: { id: string; accept: string; label: string; hint: string; value: Uploaded | null; busy: boolean; error?: string; onFile: (f: File) => void; onRemove: () => void }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <div>

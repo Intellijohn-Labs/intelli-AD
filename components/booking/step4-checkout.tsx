@@ -7,7 +7,8 @@ import { useWallet } from "@/components/wallet/use-wallet";
 import { formatPaise, notifyWalletChanged } from "@/lib/wallet-shared";
 import { applyOffer, type AgencyOffer } from "@/lib/agency-shared";
 import { useSwr } from "@/lib/swr-lite";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { emptyProof, ManualPaymentPanel, proofError, type ProofValue } from "./manual-payment-panel";
 import { useForm, type Resolver } from "react-hook-form";
 import { getAdType, getCategory } from "@/data/categories";
 import { getNewspaper } from "@/data/newspapers";
@@ -28,7 +29,7 @@ import { buildBookingRow, newBookingRef, saveBooking, supabaseConfigured } from 
 
 const CHECKOUT_TIMEOUT_MS = 30_000;
 class CheckoutTimeout extends Error {}
-const STAGE_TEXT = { save: "Saving your booking took too long.", finalize: "Applying your agency offer took too long.", pay: "The wallet payment took too long." } as const;
+const STAGE_TEXT = { proof: "Sending your payment proof took too long.", save: "Saving your booking took too long.", finalize: "Applying your agency offer took too long.", pay: "The wallet payment took too long." } as const;
 /** Rejects with a CheckoutTimeout if the work doesn't finish in 30 seconds. */
 function withTimeout<T>(work: Promise<T>, stage: keyof typeof STAGE_TEXT): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
@@ -53,6 +54,9 @@ export function Step4Checkout() {
   const quote = useBookingQuote(state);
   const [paying, setPaying] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // UPI / bank transfer: the customer pays the company QR / account and uploads the UTR + screenshot, which the admin then verifies.
+  const [proof, setProof] = useState<ProofValue>(emptyProof), [showProofErrors, setShowProofErrors] = useState(false);
+  const savedBooking = useRef<string | null>(null); // a booking saved earlier whose proof submission failed: retry attaches to it instead of creating a second booking
   const toast = useToast();
   const { register, handleSubmit, watch, formState: { errors } } = useForm<CheckoutValues>({
     resolver: zodResolver(checkoutSchema) as unknown as Resolver<CheckoutValues>,
@@ -68,6 +72,8 @@ export function Step4Checkout() {
 
   const onSubmit = async (values: CheckoutValues) => {
     setSaveError(null);
+    const manual = values.paymentMethod === "upi" || values.paymentMethod === "netbanking";
+    if (manual && supabaseConfigured && proofError(proof)) { setShowProofErrors(true); document.querySelector("[data-manual-payment]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (quote.editionCount === 0 || quote.totals.total <= 0) {
       setSaveError("Rates for this ad aren't published yet. Go back and choose a publication with published rates.");
       return;
@@ -88,8 +94,8 @@ export function Step4Checkout() {
     try {
       const customer = { name: values.fullName, mobile: values.phone, email: values.email, address: values.address, company: values.company || undefined, gstin: values.gstin || undefined };
       // No payment gateway yet, so the booking is stored as pending_payment.
-      let ref = newBookingRef();
-      let res = await withTimeout(saveBooking(buildBookingRow(state, quote, customer, ref, "pending_payment")), "save");
+      let ref = savedBooking.current ?? newBookingRef();
+      let res: Awaited<ReturnType<typeof saveBooking>> = savedBooking.current ? { ok: true, ref } : await withTimeout(saveBooking(buildBookingRow(state, quote, customer, ref, "pending_payment")), "save");
       for (let i = 0; i < 2 && !res.ok && !res.skipped && /duplicate|unique/i.test(res.error ?? ""); i++) {
         ref = newBookingRef(); // reference collision: draw another
         res = await withTimeout(saveBooking(buildBookingRow(state, quote, customer, ref, "pending_payment")), "save");
@@ -98,7 +104,7 @@ export function Step4Checkout() {
         setSaveError(`We couldn't save your booking (${res.error}). Nothing was charged. Please try again.`);
         return;
       }
-      if (!res.skipped) savedRef = res.ref ?? ref;
+      if (!res.skipped) { savedRef = res.ref ?? ref; savedBooking.current = savedRef; }
       if (res.skipped) toast("Database is not configured, so this booking was not saved online.");
       // Approved agencies: the server prices the bill from the agency's own account (the browser only supplies the booking reference).
       let agencyOffer: { percent: number; discount: number; net: number; gross: number } | undefined;
@@ -106,6 +112,10 @@ export function Step4Checkout() {
         const { ok, json: fj } = await postJson<{ error?: string; applied?: boolean; percent?: number; discount?: number; net?: number; gross?: number }>("/api/bookings/finalize", { bookingRef: res.ref ?? ref }, "finalize");
         if (!ok) { setSaveError(`${fj?.error ?? "We couldn't apply your agency offer."} Your booking ${savedRef} was saved, but nothing was charged. Please try again.`); return; }
         if (fj?.applied) agencyOffer = { percent: fj.percent ?? 0, discount: fj.discount ?? 0, net: fj.net ?? quote.totals.total, gross: fj.gross ?? quote.totals.total };
+      }
+      if (manual && !res.skipped) {
+        const { ok, json: mj } = await postJson<{ error?: string }>("/api/bookings/payment-proof", { bookingRef: res.ref ?? ref, method: values.paymentMethod, transactionRef: proof.utr.trim(), proofPath: proof.proof!.path }, "proof");
+        if (!ok) { setSaveError(`${mj?.error ?? "We couldn't record your payment proof."} Your booking ${savedRef} is saved; press the button again to resend the proof. Nothing was charged by us.`); return; }
       }
       if (values.paymentMethod === "wallet") {
         if (res.skipped) { setSaveError("The booking couldn't be saved online, so the wallet can't be charged. Please try again."); return; }
@@ -126,7 +136,8 @@ export function Step4Checkout() {
         agencyOffer,
         values.paymentMethod === "wallet", // paid only when the wallet was really debited above
       );
-      update({ receipt });
+      savedBooking.current = null;
+      update({ receipt: manual && !res.skipped ? { ...receipt, manualProof: true } : receipt });
     } catch (e) {
       const timedOut = e instanceof CheckoutTimeout;
       const saved = savedRef ? ` Your booking ${savedRef} WAS saved.` : "";
@@ -203,7 +214,8 @@ export function Step4Checkout() {
               {!wallet ? "Sign in to pay from your wallet." : walletShort ? <>Not enough balance ({formatPaise(wallet.balancePaise)} available, {formatPaise(totalPaise)} needed). <Link href="/wallet" className="underline">Add money</Link></> : `${formatPaise(totalPaise)} will be deducted from your ${formatPaise(wallet.balancePaise)} balance.`}
             </p>
           )}
-          <p className="mt-2 text-xs text-zinc-500">{t("Demo checkout: no real payment is taken and no card details are collected.")} {method !== "wallet" && "Only Wallet payments confirm a booking right now; other methods keep it as Payment Pending."}</p>
+          {(method === "upi" || method === "netbanking") && supabaseConfigured && <ManualPaymentPanel net={bill.net} gross={bill.gross} offerPct={hasOffer ? offerPct : 0} value={proof} onChange={setProof} disabled={paying} showErrors={showProofErrors} />}
+          <p className="mt-2 text-xs text-zinc-500">{(method === "upi" || method === "netbanking") && supabaseConfigured ? "Your booking is confirmed once our team verifies the payment you've uploaded." : <>{t("Demo checkout: no real payment is taken and no card details are collected.")} {method !== "wallet" && "Only Wallet payments confirm a booking right now; other methods keep it as Payment Pending."}</>}</p>
         </fieldset>
       </div>
 

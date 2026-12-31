@@ -270,8 +270,40 @@ function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [templateTitle]);
 
+  // Browser Back / Forward walks the wizard one step at a time: every step change adds a history entry (?step=N, other
+  // query params kept) and popstate puts the step back. The form data lives in the booking store, so nothing is lost.
+  const fromPop = useRef(false), urlSynced = useRef(false);
+  const paidReceipt = !!state.receipt && (state.receipt.manualProof || (state.receipt.paid ?? state.receipt.paymentMethod === "wallet"));
+  useEffect(() => {
+    if (!hydrated) return;
+    const url = new URL(window.location.href), want = state.receipt ? "done" : String(state.step);
+    if (url.searchParams.get("step") !== want) {
+      url.searchParams.set("step", want);
+      const href = url.pathname + url.search + url.hash;
+      if (!urlSynced.current || fromPop.current) window.history.replaceState(null, "", href);
+      else window.history.pushState(null, "", href);
+    }
+    fromPop.current = false;
+    urlSynced.current = true;
+  }, [hydrated, state.step, state.receipt]);
+  useEffect(() => {
+    const onPop = () => {
+      const n = Number(new URL(window.location.href).searchParams.get("step"));
+      if (state.receipt) {
+        // A paid booking, or one whose payment proof is with the admin, is final: stay on the receipt. An unpaid (saved, pending) one goes back to Review.
+        if (paidReceipt) { const u = new URL(window.location.href); u.searchParams.set("step", "done"); window.history.pushState(null, "", u.pathname + u.search); return; }
+        fromPop.current = true;
+        update({ receipt: null, step: 4, returnToCheckout: false });
+        return;
+      }
+      if (n >= 1 && n <= 4) { fromPop.current = true; update({ step: n as Step, returnToCheckout: false }); }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [state.receipt, paidReceipt, update]);
+
   if (!hydrated) return <p className="py-20 text-center text-zinc-500">{t("Loading your booking…")}</p>;
-  if (state.receipt) return <Confirmation receipt={state.receipt} onNew={reset} />;
+  if (state.receipt) return <Confirmation receipt={state.receipt} onNew={reset} onEdit={() => update({ receipt: null, step: 4, returnToCheckout: false })} />;
 
   const stepEl = { 1: <Step1Selection />, 2: <Step2Compose />, 3: <Step3Schedule />, 4: <Step4Checkout /> }[state.step];
   const showMini = state.step < 4;

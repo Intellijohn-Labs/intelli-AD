@@ -13,7 +13,7 @@ export type PaymentMethod = "upi" | "card" | "netbanking" | "wallet";
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   upi: "UPI",
   card: "Credit / Debit card",
-  netbanking: "Net banking",
+  netbanking: "Bank transfer / Net banking",
   wallet: "Wallet",
 };
 
@@ -25,6 +25,8 @@ export interface ReceiptData {
   paymentMethod: PaymentMethod;
   /** True only when the money was actually taken (today: wallet payments). Anything else is a booking awaiting payment. */
   paid: boolean;
+  /** UPI / bank-transfer proof (UTR + screenshot) was submitted and is waiting for admin verification. */
+  manualProof?: boolean;
   contact: { fullName: string; email: string; phone: string; company?: string; gstin?: string; address: string };
   adTypeLabel: string;
   categoryName: string;
