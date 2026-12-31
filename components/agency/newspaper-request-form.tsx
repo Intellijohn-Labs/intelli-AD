@@ -7,6 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Input, Select, Textarea } from "@/components/ui/field";
 import { newspapers } from "@/data/newspapers";
 import { useAuth } from "@/lib/auth";
+import { applyOffer, type AgencyOffer } from "@/lib/agency-shared";
+import { useSwr } from "@/lib/swr-lite";
 import { COMPANY_PAYMENT, PAYMENT_METHODS, type PaymentMethod } from "@/lib/company-payment";
 import { NP_ARTWORK_MAX_BYTES, NP_ARTWORK_TYPES, NP_CATEGORIES, NP_PROOF_MAX_BYTES } from "@/lib/newspaper-requests";
 import { createClient } from "@/lib/supabase/client";
@@ -83,6 +85,14 @@ export function NewspaperRequestForm() {
   useEffect(() => { if (user?.agency_name) setCentre((c) => c || user.agency_name!); }, [user]);
   const paper = useMemo(() => newspapers.find((n) => n.id === paperId), [paperId]);
   const editions = useMemo(() => ["All Editions", "All Kerala", ...(paper?.editions.map((e) => e.name) ?? [])].filter((v, i, a) => a.indexOf(v) === i), [paper]);
+  // Amount to pay = the estimate less the partner's own agency offer (same applyOffer maths as checkout). "Amount paid" follows it until the partner edits that field.
+  const { data: offerData } = useSwr<AgencyOffer>("/api/agency/offer", { maxAge: 15000 });
+  const offerPct = offerData?.approved ? offerData.offerPercent : 0;
+  const estNum = Number(estimate), hasEst = estimate.trim() !== "" && Number.isFinite(estNum) && estNum > 0;
+  const bill = applyOffer(hasEst ? estNum : 0, offerPct), hasOffer = offerPct > 0 && bill.discount > 0;
+  const amountTouched = useRef(false);
+  useEffect(() => { if (!amountTouched.current) setAmount(hasEst ? String(bill.net) : ""); }, [hasEst, bill.net]);
+  const inr = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
   const pay = COMPANY_PAYMENT, hasDetails = !!(pay.accountNumber || pay.upiId || pay.qrUrl);
 
   async function pick(f: File, kind: "art" | "proof") {
@@ -173,6 +183,20 @@ export function NewspaperRequestForm() {
 
       <section className={`${card} space-y-4`} aria-labelledby="np-pay-h">
         <h2 id="np-pay-h" className="flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white"><Paperclip className="h-5 w-5" aria-hidden="true" /> Account Payment &amp; Proof Upload</h2>
+        <div className="rounded-xl border-2 border-[#FFBA08] bg-[#F5FAFF] p-4 dark:border-[#FFBA08]/60 dark:bg-[#0A2472]/30" aria-live="polite">
+          {hasEst ? (
+            <div className="space-y-1.5 text-sm">
+              {hasOffer && <>
+                <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>Estimated amount</span><span className="font-semibold tabular">{inr(bill.gross)}</span></div>
+                <div className="flex justify-between font-semibold text-emerald-700 dark:text-emerald-300"><span>Agency offer (−{bill.percent}%)</span><span className="tabular">−{inr(bill.discount)}</span></div>
+              </>}
+              <div className="flex items-baseline justify-between gap-3 border-t border-[#BAE6FD] pt-2 dark:border-white/15">
+                <span className="text-sm font-bold uppercase tracking-wide text-[#0A2472] dark:text-[#FFBA08]">Amount to pay</span>
+                <span className="text-2xl font-extrabold tabular text-[#0A2472] dark:text-white">{inr(bill.net)}</span>
+              </div>
+            </div>
+          ) : <p className="text-sm text-slate-600 dark:text-slate-300"><span className="font-bold text-[#0A2472] dark:text-[#FFBA08]">Amount to pay:</span> Enter the estimated amount above to see the payable total.</p>}
+        </div>
         {hasDetails ? (
           <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
             <div className="space-y-2">
@@ -184,7 +208,7 @@ export function NewspaperRequestForm() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div><label htmlFor="np-method" className={lbl}>Payment method</label><Select id="np-method" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}><option value="">Select…</option>{PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}</Select>{fe("method")}</div>
-          <div><label htmlFor="np-amt" className={lbl}>Amount paid (₹)</label><Input id="np-amt" type="number" inputMode="decimal" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />{fe("amount")}</div>
+          <div><label htmlFor="np-amt" className={lbl}>Amount paid (₹)</label><Input id="np-amt" type="number" inputMode="decimal" min={0} step="0.01" value={amount} onChange={(e) => { amountTouched.current = true; setAmount(e.target.value); }} />{fe("amount")}</div>
           <div><label htmlFor="np-ref" className={lbl}>UTR / Transaction reference ID</label><Input id="np-ref" value={ref} maxLength={40} onChange={(e) => setRef(e.target.value)} autoComplete="off" />{fe("ref")}</div>
           <div><label htmlFor="np-pdate" className={lbl}>Payment date (optional)</label><Input id="np-pdate" type="date" max={today()} value={payDate} onChange={(e) => setPayDate(e.target.value)} /></div>
         </div>
