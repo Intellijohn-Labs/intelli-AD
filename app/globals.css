@@ -552,3 +552,17 @@ html.dark .proof-sheet .border-stone-800, html.dark .proof-sheet .border-slate-8
 /* soft red glows / hover halos on cards and buttons */
 .agency-theme .card-lift:hover { box-shadow: 0 14px 28px -12px rgba(10, 36, 114, 0.35), 0 0 0 1px rgba(10, 36, 114, 0.28); }
 .agency-theme .btn-fx:not(:disabled):hover { box-shadow: 0 8px 22px -8px rgba(10, 36, 114, 0.55); }
+
+/* Partner light mode only: the page canvas becomes light sky blue; cards, inputs and panels stay crisp white with soft sky borders.
+   `html.agency-theme:not(.dark)` never matches dark mode or the red (guest / customer) theme. */
+html.agency-theme:not(.dark) {
+	--color-paper: #EBF5FF;
+	--agency-canvas: #EBF5FF;
+	--agency-card: #FFFFFF;
+	--agency-ice: #F5FAFF;
+	--agency-border: #BAE6FD;
+}
+html.agency-theme:not(.dark) body,
+html.agency-theme:not(.dark) .bg-\[\#F3F3F4\] { background-color: var(--agency-canvas); }
+html.agency-theme:not(.dark) :is(.border-slate-100, .border-slate-200, .border-slate-200\/70, .border-stone-200, .border-zinc-200) { border-color: var(--agency-border); }
+html.agency-theme:not(.dark) :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) { background-color: var(--agency-card); border-color: #CBD5E1; }
