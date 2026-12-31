@@ -27,6 +27,8 @@ export interface ReceiptData {
   paid: boolean;
   /** UPI / bank-transfer proof (UTR + screenshot) was submitted and is waiting for admin verification. */
   manualProof?: boolean;
+  /** The admin has sent this (confirmed) booking to the newspaper: the timeline moves to "Scheduled for print". */
+  dispatched?: boolean;
   contact: { fullName: string; email: string; phone: string; company?: string; gstin?: string; address: string };
   adTypeLabel: string;
   categoryName: string;

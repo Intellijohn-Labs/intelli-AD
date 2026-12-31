@@ -4,6 +4,7 @@ import type { AdPdfRef } from "@/lib/ad-pdf-shared";
 import { requestPdfPath } from "@/lib/ad-pdf-shared";
 import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { NO_STORE } from "@/lib/custom-templates-server";
+import type { Dispatch } from "@/lib/dispatch";
 import type { ManualPayment } from "@/lib/manual-payment";
 import type { Order } from "@/lib/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -12,7 +13,7 @@ import { getSessionUser } from "@/lib/supabase/session";
 export const dynamic = "force-dynamic";
 const istToday = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
-interface BookingRow { booking_ref: string; created_at: string; publication: string; editions: Record<string, string[]> | null; release_date: string | null; insertion_dates: string[] | null; status: string; pricing: { total?: number } | null; customer_details: (Record<string, unknown> & { manualPayment?: ManualPayment; adPdf?: AdPdfRef; roNumber?: string; agencyOffer?: { net?: number } }) | null }
+interface BookingRow { booking_ref: string; created_at: string; publication: string; editions: Record<string, string[]> | null; release_date: string | null; insertion_dates: string[] | null; status: string; pricing: { total?: number } | null; customer_details: (Record<string, unknown> & { manualPayment?: ManualPayment; adPdf?: AdPdfRef; roNumber?: string; dispatch?: Dispatch; agencyOffer?: { net?: number } }) | null }
 interface RequestRow { id: string; created_at: string; newspaper_name: string; edition: string; publish_date: string; status: string; payment_status: string; payment_amount: number | string; payment_note: string | null; admin_note: string | null }
 
 /**
@@ -38,7 +39,7 @@ export async function GET() {
 		let status: string, tone: Order["tone"], bucket: Order["bucket"], note: string | null = null;
 		if (b.status === "confirmed") {
 			const past = dates.length > 0 && dates.every((d) => d < today);
-			[status, tone, bucket] = past ? ["Published", "green", "history"] : ["Scheduled for print", "blue", "active"];
+			[status, tone, bucket] = past ? ["Published", "green", "history"] : cd.dispatch ? ["Scheduled for print", "blue", "active"] : ["Creative proofing", "blue", "active"];
 		} else if (mp?.status === "pending_verification") [status, tone, bucket] = ["Verifying", "amber", "active"];
 		else if (mp?.status === "rejected") { [status, tone, bucket] = ["Rejected", "red", "history"]; note = mp.note ?? null; }
 		else [status, tone, bucket] = ["Payment pending", "amber", "active"];

@@ -10,8 +10,8 @@ import { notifyWalletChanged } from "@/lib/wallet-shared";
 interface Row { booking_ref: string; created_at: string; ad_type: string; category: string; publication: string; release_date: string | null; status: string; gross_amount: number | string | null; agency_offer_percent: number | string | null; agency_discount_amount: number | string | null; final_payable_amount: number | string | null }
 const num = (v: number | string | null) => (v == null ? null : Number(v));
 
-const statusLabel = (st: string, check?: string | null) => (st === "confirmed" ? "Confirmed" : check === "pending_verification" ? "Verification Pending" : check === "rejected" ? "Payment Rejected" : "Payment Pending");
-interface Found { bookingRef: string; createdAt: string; adType: string; category: string | null; publication: string; releaseDate: string | null; insertionDates: string[]; status: string; total: number; net: number | null; paidWith: string | null; paymentCheck?: string | null; paymentNote?: string | null }
+const statusLabel = (st: string, check?: string | null, sent?: boolean) => (st === "confirmed" ? (sent ? "Scheduled for print" : "Confirmed") : check === "pending_verification" ? "Verification Pending" : check === "rejected" ? "Payment Rejected" : "Payment Pending");
+interface Found { bookingRef: string; createdAt: string; adType: string; category: string | null; publication: string; releaseDate: string | null; insertionDates: string[]; status: string; total: number; net: number | null; paidWith: string | null; dispatched?: boolean; paymentCheck?: string | null; paymentNote?: string | null }
 
 /** Look up one booking by Booking ID + the mobile number or email used at checkout (any signed-in customer). */
 function Lookup() {
@@ -47,7 +47,7 @@ function Lookup() {
       {err && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm font-medium text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200">{err}</p>}
       {found && (
         <div className="mt-4 rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-700" data-track-result>
-          <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-mono text-xs font-bold">{found.bookingRef}</p><span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${found.status === "confirmed" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{statusLabel(found.status, found.paymentCheck)}</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-mono text-xs font-bold">{found.bookingRef}</p><span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${found.status === "confirmed" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{statusLabel(found.status, found.paymentCheck, found.dispatched)}</span></div>
           <p className="mt-1 font-semibold">{found.publication}</p>
           <p className="text-xs text-zinc-600 dark:text-zinc-300">{found.adType}{found.category ? ` · ${found.category}` : ""}</p>
           <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">Release: {(found.insertionDates.length ? found.insertionDates : found.releaseDate ? [found.releaseDate] : []).map((d) => new Date(d).toLocaleDateString("en-IN")).join(", ") || "-"} · Booked {new Date(found.createdAt).toLocaleDateString("en-IN")}</p>

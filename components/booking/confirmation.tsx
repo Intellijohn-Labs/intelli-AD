@@ -28,28 +28,30 @@ export function Confirmation({ receipt, onNew, onEdit }: { receipt: ReceiptData;
   // While the admin is still checking a UPI / bank-transfer proof, ask the server every 7 s (only while this tab is visible) and flip the screen the moment the admin decides.
   const [rejected, setRejected] = useState<{ note: string | null } | null>(null);
   const waiting = !!receipt.manualProof && !receipt.paid;
+  // After payment is confirmed, keep watching (slowly) until the admin sends the ad to the newspaper.
+  const watching = receipt.bookingId.startsWith("INT-") && !receipt.dispatched && (waiting || !!receipt.paid);
   useEffect(() => {
-    if (!waiting) return;
+    if (!watching) return;
     let live = true;
     const check = async () => {
       if (document.hidden) return;
       try {
         const r = await fetch(`/api/bookings/status?ref=${encodeURIComponent(receipt.bookingId)}`, { cache: "no-store" });
         if (!live || !r.ok) return;
-        const j = (await r.json()) as { status: string; paymentStatus: string; note: string | null };
-        if (j.status === "confirmed" || j.paymentStatus === "verified") update({ receipt: { ...receipt, paid: true, manualProof: false } });
+        const j = (await r.json()) as { status: string; paymentStatus: string | null; note: string | null; dispatched?: boolean };
+        if (j.status === "confirmed" || j.paymentStatus === "verified") { if (!receipt.paid || (j.dispatched && !receipt.dispatched)) update({ receipt: { ...receipt, paid: true, manualProof: false, ...(j.dispatched ? { dispatched: true } : {}) } }); }
         else if (j.paymentStatus === "rejected") setRejected({ note: j.note });
         else setRejected(null);
       } catch { /* try again on the next tick */ }
     };
     void check();
-    const timer = setInterval(() => void check(), 7000);
+    const timer = setInterval(() => void check(), waiting ? 7000 : 20000);
     const onVisible = () => { if (!document.hidden) void check(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { live = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
-  }, [waiting, receipt, update]);
+  }, [watching, waiting, receipt, update]);
   const resubmit = () => { setResubmitRef(receipt.bookingId); update({ receipt: null, step: 4, returnToCheckout: false }); };
-  const tot = receipt.quote.totals, paid = receipt.paid ?? receipt.paymentMethod === "wallet", DONE = paid ? PAID_DONE : PENDING_DONE;
+  const tot = receipt.quote.totals, paid = receipt.paid ?? receipt.paymentMethod === "wallet", DONE = paid ? (receipt.dispatched ? PAID_DONE + 1 : PAID_DONE) : PENDING_DONE;
   const download = () => {
     const blob = new Blob([receiptToHtml(receipt)], { type: "text/html" });
     const url = URL.createObjectURL(blob);
