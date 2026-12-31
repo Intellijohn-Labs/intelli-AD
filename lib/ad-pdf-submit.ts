@@ -4,9 +4,8 @@ import { AD_PDF_MAX_BYTES } from "@/lib/ad-pdf-shared";
 import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { createClient } from "@/lib/supabase/client";
 
-/** Builds the PDF in the browser and uploads it through a signed URL. Returns the storage path, or null on any problem. */
-async function buildAndUpload(target: { kind: "booking" | "request"; ref: string }, data: AdPdfData): Promise<string | null> {
-	const blob = await buildAdPdf(data);
+/** Uploads a finished PDF through a signed URL. Returns the storage path, or null on any problem. */
+export async function uploadAdPdfBlob(target: { kind: "booking" | "request"; ref: string }, blob: Blob): Promise<string | null> {
 	if (blob.size > AD_PDF_MAX_BYTES) return null;
 	const r = await fetch("/api/ad-pdf/upload-url", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: target.kind, ref: target.ref }) });
 	const j = await r.json().catch(() => ({}));
@@ -24,7 +23,7 @@ async function buildAndUpload(target: { kind: "booking" | "request"; ref: string
  */
 export async function submitAdPdf(target: { kind: "booking" | "request"; ref: string; roNumber?: string }, data: AdPdfData): Promise<boolean> {
 	let path: string | null = null;
-	try { path = await buildAndUpload(target, data); } catch (e) { console.error("[ad-pdf]", e); }
+	try { path = await uploadAdPdfBlob(target, await buildAdPdf(data)); } catch (e) { console.error("[ad-pdf]", e); }
 	if (target.kind === "booking") {
 		try { await fetch("/api/ad-pdf/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingRef: target.ref, path: path ?? undefined, roNumber: target.roNumber }) }); } catch { /* retried never; the booking is still saved */ }
 	}
