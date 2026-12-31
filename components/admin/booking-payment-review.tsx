@@ -6,7 +6,7 @@ import { useState } from "react";
 import { syncProofCount } from "@/lib/pending-proofs-event";
 import { MP_LABEL, type ManualPayment } from "@/lib/manual-payment";
 
-export interface ReviewBooking { ref: string; adText: string | null; artworkUrl: string | null; publication: string; adType: string; category: string; customer: string; payment: ManualPayment }
+export interface ReviewBooking { adPdfUrl?: string | null; ref: string; adText: string | null; artworkUrl: string | null; publication: string; adType: string; category: string; customer: string; payment: ManualPayment }
 
 const tone: Record<ManualPayment["status"], string> = {
 	pending_verification: "border-amber-300 bg-amber-50 text-amber-900",
@@ -64,8 +64,11 @@ export function BookingPaymentReview({ b }: { b: ReviewBooking }) {
 									: <a href={p.proofUrl} target="_blank" rel="noreferrer"><img src={p.proofUrl} alt="Payment screenshot" className="mt-1 max-h-96 w-full rounded-lg border border-slate-200 bg-slate-50 object-contain dark:border-slate-700" /></a>}
 							</div>
 						</div>
+						<div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+							{b.adPdfUrl ? <a href={b.adPdfUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#0A2472] px-4 text-sm font-bold text-[#0A2472] hover:bg-[#0A2472]/5 dark:border-sky-300 dark:text-sky-300"><FileText className="h-4 w-4" /> View / Download Ad PDF</a> : <span className="text-sm text-slate-500">No Ad PDF was generated for this booking.</span>}
+						</div>
 						{!final && (
-							<div className="mt-4 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+							<div className="mt-4 space-y-2">
 								<label htmlFor="bp-note" className="block text-sm font-semibold">Note (required to reject)</label>
 								<textarea id="bp-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm dark:border-slate-600 dark:bg-slate-800" />
 								{err && <p role="alert" className="text-sm font-semibold text-red-700">{err}</p>}

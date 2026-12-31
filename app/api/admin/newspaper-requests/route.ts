@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { requestPdfPath } from "@/lib/ad-pdf-shared";
+import { TEMPLATE_BUCKET } from "@/lib/custom-templates";
 import { adminGate, NO_STORE } from "@/lib/custom-templates-server";
 import { NP_SETUP_HINT, NP_STATUSES, type NpStatus } from "@/lib/newspaper-requests";
 
@@ -25,6 +27,10 @@ export async function GET(req: Request) {
     console.error("[admin/newspaper-requests GET]", rows.error.message);
     return NextResponse.json({ error: `Couldn't load requests. ${NP_SETUP_HINT}` }, { status: 502, headers: NO_STORE });
   }
+  // The Ad PDF has a fixed name per request, so one folder listing tells which requests have one (no extra database column).
+  const pdfs = new Set<string>();
+  try { const l = await g.admin.storage.from(TEMPLATE_BUCKET).list("newspaper-requests/pdfs", { limit: 1000, sortBy: { column: "created_at", order: "desc" } }); for (const f of l.data ?? []) pdfs.add(f.name); } catch { /* no PDF buttons */ }
+  const requests = (rows.data ?? []).map((r) => { const id = (r as { id: string }).id; return { ...r, ad_pdf_url: pdfs.has(`${id}.pdf`) ? g.admin.storage.from(TEMPLATE_BUCKET).getPublicUrl(requestPdfPath(id)).data.publicUrl : null }; });
   const counts = Object.fromEntries(NP_STATUSES.map((s, i) => [s, cs[i].count ?? 0])) as Record<NpStatus, number>;
-  return NextResponse.json({ requests: rows.data ?? [], counts: { ...counts, all: NP_STATUSES.reduce((n, s) => n + counts[s], 0) } }, { headers: NO_STORE });
+  return NextResponse.json({ requests, counts: { ...counts, all: NP_STATUSES.reduce((n, s) => n + counts[s], 0) } }, { headers: NO_STORE });
 }

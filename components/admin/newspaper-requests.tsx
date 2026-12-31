@@ -251,6 +251,7 @@ function RequestDrawer({ r, onClose, onUpdated }: { r: NewspaperRequest; onClose
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 p-4 dark:border-slate-700">
+          {r.ad_pdf_url && <a href={r.ad_pdf_url} target="_blank" rel="noopener noreferrer" className="touch-comfort inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#0A2472] px-4 text-sm font-bold text-[#0A2472] hover:bg-[#0A2472]/5 dark:border-sky-300 dark:text-sky-300"><FileText className="h-4 w-4" aria-hidden="true" /> View / Download Ad PDF</a>}
           {!paid && (can.approve || can.publish) && <p className="w-full text-xs font-semibold text-amber-700 dark:text-amber-300">{r.payment_status === "rejected" ? "The payment was rejected." : "Payment not verified yet."} Verify the payment above to enable Approve / Mark as Published.</p>}
           {r.status === "published" && <p className="text-sm text-slate-500 dark:text-slate-400">This request is published. No further action.</p>}
           {can.approve && <button type="button" disabled={!!busy || !paid} title={paid ? undefined : "Verify the payment first"} onClick={() => void act("approved")} className="touch-comfort inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-sky-700 px-4 text-sm font-bold text-white hover:bg-sky-800 disabled:opacity-60">{busy === "approved" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}{r.status === "rejected" ? "Reconsider & approve" : "Approve"}</button>}

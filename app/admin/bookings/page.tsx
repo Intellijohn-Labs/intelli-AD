@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ProofCountSync } from "@/components/admin/proof-count-sync";
 import { BookingPaymentReview } from "@/components/admin/booking-payment-review";
+import type { AdPdfRef } from "@/lib/ad-pdf-shared";
 import type { ManualPayment } from "@/lib/manual-payment";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -39,7 +40,7 @@ export default async function BookingsPage() {
                 <td className="px-3 py-2 whitespace-nowrap" data-offer-cell>{r.agency_offer_percent != null ? <span className="font-semibold text-emerald-700 dark:text-emerald-300">−{Number(r.agency_offer_percent)}% (−₹{Number(r.agency_discount_amount ?? 0).toLocaleString("en-IN")})</span> : "—"}</td>
                 <td className="px-3 py-2 font-semibold">{r.final_payable_amount != null ? Number(r.final_payable_amount).toLocaleString("en-IN") : r.pricing?.total?.toLocaleString("en-IN") ?? "—"}</td>
                 <td className="px-3 py-2">{r.status === "confirmed" ? "Confirmed" : "Pending payment"}</td>
-                <td className="px-3 py-2">{(() => { const mp = (r.customer_details as { manualPayment?: ManualPayment } | null)?.manualPayment; return mp ? <BookingPaymentReview b={{ ref: r.booking_ref, adText: r.ad_text ?? null, artworkUrl: r.artwork_url ?? null, publication: r.publication, adType: r.ad_type, category: r.category, customer: String(r.customer_details?.name ?? "—"), payment: mp }} /> : <span className="text-slate-400">—</span>; })()}</td>
+                <td className="px-3 py-2">{(() => { const cd = r.customer_details as { manualPayment?: ManualPayment; adPdf?: AdPdfRef } | null, mp = cd?.manualPayment, pdf = cd?.adPdf?.url ?? null; return mp ? <BookingPaymentReview b={{ adPdfUrl: pdf, ref: r.booking_ref, adText: r.ad_text ?? null, artworkUrl: r.artwork_url ?? null, publication: r.publication, adType: r.ad_type, category: r.category, customer: String(r.customer_details?.name ?? "—"), payment: mp }} /> : pdf ? <a href={pdf} target="_blank" rel="noreferrer" className="text-xs font-bold text-blue-700 underline">Ad PDF</a> : <span className="text-slate-400">—</span>; })()}</td>
               </tr>
             ))}
           </tbody>

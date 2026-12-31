@@ -25,6 +25,8 @@ import { applySpacing } from "@/lib/paragraphs";
 import { PriceBreakdown } from "./price-breakdown";
 import { ProofCard } from "./proof-card";
 import { useToast } from "@/components/ui/toast";
+import { receiptPdfData } from "@/lib/ad-pdf";
+import { submitAdPdf } from "@/lib/ad-pdf-submit";
 import { buildBookingRow, newBookingRef, saveBooking, supabaseConfigured } from "@/lib/supabase/bookings";
 
 const CHECKOUT_TIMEOUT_MS = 30_000;
@@ -137,7 +139,13 @@ export function Step4Checkout() {
         values.paymentMethod === "wallet", // paid only when the wallet was really debited above
       );
       savedBooking.current = null;
-      update({ receipt: manual && !res.skipped ? { ...receipt, manualProof: true } : receipt });
+      const finalReceipt = manual && !res.skipped ? { ...receipt, manualProof: true } : receipt;
+      // Release Order / Ad Content PDF for the admin panel. Best effort and time-boxed: it never blocks or undoes the booking.
+      if (!res.skipped) {
+        const status = finalReceipt.paid ? "Paid (wallet)" : finalReceipt.manualProof ? "Verification pending" : "Payment pending";
+        await Promise.race([submitAdPdf({ kind: "booking", ref: res.ref ?? ref }, receiptPdfData(finalReceipt, { utr: finalReceipt.manualProof ? proof.utr.trim() : undefined, status })), new Promise<boolean>((r) => window.setTimeout(() => r(false), 15_000))]);
+      }
+      update({ receipt: finalReceipt });
     } catch (e) {
       const timedOut = e instanceof CheckoutTimeout;
       const saved = savedRef ? ` Your booking ${savedRef} WAS saved.` : "";

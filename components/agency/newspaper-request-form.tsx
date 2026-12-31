@@ -8,6 +8,8 @@ import { Input, Select, Textarea } from "@/components/ui/field";
 import { newspapers } from "@/data/newspapers";
 import { useAuth } from "@/lib/auth";
 import { applyOffer, type AgencyOffer } from "@/lib/agency-shared";
+import { submitAdPdf } from "@/lib/ad-pdf-submit";
+import { formatDate, formatINR } from "@/lib/utils";
 import { useSwr } from "@/lib/swr-lite";
 import { COMPANY_PAYMENT, PAYMENT_METHODS, type PaymentMethod } from "@/lib/company-payment";
 import { NP_ARTWORK_MAX_BYTES, NP_ARTWORK_TYPES, NP_CATEGORIES, NP_PROOF_MAX_BYTES } from "@/lib/newspaper-requests";
@@ -142,6 +144,17 @@ export function NewspaperRequestForm() {
       }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setServerErr(j.error ?? `Couldn't submit (${r.status}).`); return; }
+      // Release Order / Ad Content PDF for the admin panel: best effort and time-boxed, never blocks the saved request.
+      const id = j.request?.id as string | undefined;
+      if (id) await Promise.race([submitAdPdf({ kind: "request", ref: id }, {
+        title: "Ad Request", subtitle: `Request ${id.slice(0, 8).toUpperCase()}  ·  ${centre.trim()}`, badge: "VERIFICATION PENDING",
+        sections: [
+          { heading: "Request", rows: [["Request ID", id], ["Newspaper", paper!.name], ["Edition", edition], ["Category", category], ["Publish date", formatDate(date)], ["Submitted", new Date().toLocaleString("en-IN")]] },
+          { heading: "Akshaya centre", rows: [["Centre name", centre.trim()], ["Mobile", phone.trim()]] },
+          { heading: "Ad / news content", text: matter.trim() },
+          { heading: "Payment", rows: [...(hasEst ? [["Estimated amount", formatINR(estNum, { decimals: true })] as [string, string]] : []), ...(hasOffer ? [[`Agency offer (−${bill.percent}%)`, `−${formatINR(bill.discount, { decimals: true })}`] as [string, string]] : []), ["Amount paid", formatINR(Number(amount), { decimals: true })], ["Payment method", String(method)], ["UTR / transaction ID", ref.trim()], ["Payment status", "Verification pending"]] },
+        ],
+      }), new Promise<boolean>((r) => setTimeout(() => r(false), 15_000))]);
       setDone(true);
     } catch { setServerErr("Network error. Check your connection and try again."); }
     finally { setSubmitting(false); }

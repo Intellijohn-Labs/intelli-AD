@@ -35,6 +35,8 @@ export interface NewspaperRequest {
   payment_status: NpPayStatus;
   payment_verified_at: string | null;
   payment_note: string | null;
+  /** The generated Release Order / Ad Content PDF, when there is one (added by the admin list API). */
+  ad_pdf_url?: string | null;
   status: NpStatus;
   admin_note: string | null;
   created_at: string;
